@@ -73,6 +73,14 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 
 - [x] Use Upcoming Show for future entries by default and allow a per-station override.
 
+## 1.7.0 — deferred staging feedback (Track Likes & Charts)
+
+- [ ] **Player vertical spacing:** Reduce the excessive space above and below the embedded player on staging. Determine whether it originates from the WordPress widget margin/padding, iframe height or the embedded page itself. Preserve the full original progress and volume bar widths/positions, the 22.5px heart overlay, playback controls, and responsive desktop/mobile behavior.
+- [ ] **Administrator vote reset:** Add a clearly scoped reset in the Vote Log settings (single track, selected station, or all stations). Require administrator permissions, a nonce and explicit confirmation showing the scope and that historical votes will be deleted. Do not reset other station configuration or plugin settings.
+- [ ] **Vote persistence and deletion integrity:** Verify actual WordPress database behavior, not just mocked tests. Test like, unlike, re-like, concurrent submissions, duplicate prevention across browsers sharing the same IP, 24-hour window expiry and historical chart counts, and upgrade from existing vote records. Ensure reset removes the chosen vote history and matching IP windows atomically, leaves unrelated records intact, and updates Vote Log, public charts and heart state after refresh. Test clean failure/rollback and confirm no orphaned records or stale counts.
+
+Deferred at the maintainer's request; record only, do not implement or reset any votes yet.
+
 ## Architecture and operational notes
 
 - AzuraCast remains the source of truth for playback, queue, history, podcasts and schedule data.
