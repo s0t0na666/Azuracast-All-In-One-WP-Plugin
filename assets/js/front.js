@@ -513,7 +513,7 @@
                 return true;
             },
             async toggle() {
-                if (!song || !state || busy || !active) return;
+                if (!song || !state || state.can_toggle === false || busy || !active) return;
                 const selected = song, selectedTrack = track, desired = !state.liked, seq = ++revision;
                 busy = true; message = ''; emit();
                 try {
@@ -544,11 +544,12 @@
         const status = widget.querySelector('.azns-status');
         const view = ({ song, label, state, busy, message }) => {
             const liked = !!state?.liked;
-            button.disabled = !song || !state || busy;
+            const locked = state?.can_toggle === false;
+            button.disabled = !song || !state || locked || busy;
             button.setAttribute('aria-pressed', String(liked));
-            button.setAttribute('aria-label', (liked ? 'Unlike ' : 'Like ') + (label || 'current track'));
+            button.setAttribute('aria-label', locked ? 'This IP has already voted within 24 hours' : (liked ? 'Unlike ' : 'Like ') + (label || 'current track'));
             heart.textContent = liked ? '♥' : '♡';
-            button.title = message || (liked ? 'Unlike current track' : 'Like current track');
+            button.title = message || (locked ? 'This IP has already voted within 24 hours' : (liked ? 'Unlike current track' : 'Like current track'));
             status.textContent = message; status.hidden = !message;
         };
         const click = () => feed.toggle();

@@ -24,7 +24,7 @@ Enable voting under AzuraCast > Track Likes & Charts and select stations. The ex
 
 Periods: 24h, 7d, 30d, 90d, 365d, all. Limit: 1–50. Select a configured station instead of all; station-specific chart entries remain separate. Options: show_art, show_votes, show_filters (yes/no), theme (light/dark).
 
-Votes are stored in per-site WordPress tables. One active vote per browser per station and song.id; removing and re-adding a vote gives it a new timestamp. A pseudonymous cookie is used, not the raw IP address. Server verified mode requires WordPress to reach the configured AzuraCast API. If it cannot, administrators can opt into Browser compatibility mode, which uses unverified browser metadata; duplicate-vote protection remains, but authenticity cannot be guaranteed. Only the heart is shown on the player; counts remain available in charts.
+Votes are stored in per-site WordPress tables. One vote per IP address, station and song.id in a rolling 24-hour window for all visitors; unlike/re-like preserves the original timestamp. Historical votes remain in charts. A pseudonymous cookie and salted IP fingerprint are used, not the raw IP address. The Vote Log admin screen provides sortable history and track rankings. Server verified mode requires WordPress to reach the configured AzuraCast API. If it cannot, administrators can opt into Browser compatibility mode, which uses unverified browser metadata; duplicate-vote protection remains, but authenticity cannot be guaranteed. Only the heart is shown on the player; counts remain available in charts.
 
 == Installation ==
 

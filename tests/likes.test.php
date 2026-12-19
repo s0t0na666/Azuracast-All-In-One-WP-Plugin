@@ -3,8 +3,9 @@
 define('ABSPATH', __DIR__);
 define('ARRAY_A', 'ARRAY_A');
 define('MINUTE_IN_SECONDS', 60);
-$options = ['azns_likes_schema' => '1', 'azns_likes_settings' => ['enabled' => 1, 'stations' => ['first', 'second']]];
+$options = ['azns_likes_schema' => '2', 'azns_likes_settings' => ['enabled' => 1, 'stations' => ['first', 'second']]];
 $transients = [];
+$_SERVER['REMOTE_ADDR'] = '192.0.2.1';
 function add_action(...$args) {}
 function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
 function sanitize_title($v) { return strtolower(trim($v)); }
@@ -46,6 +47,8 @@ class Api {
 class Database {
     public $prefix = 'wp_';
     public $votes = [];
+    public $windows = [];
+    public $last_error = '';
     public $prepared = [];
     public $writes = 0;
     public function prepare($query, ...$args) {
@@ -53,19 +56,31 @@ class Database {
         return $this->prepared = [$query, $args];
     }
     public function query($statement) {
+        if (is_string($statement)) return 1; // transaction controls
         [$q,$a] = $statement;
         $this->writes++;
-        if (str_contains($q, 'INSERT INTO wp_azns_votes')) $this->votes[$a[0]][$a[1]] ??= $a[2];
+        if (str_contains($q, 'INSERT INTO wp_azns_vote_windows')) {
+            $this->windows[$a[0]][$a[1]] ??= ['vote_key'=>'','owner_hash'=>'','created_at'=>'1970-01-01 00:00:00','cancelled'=>0];
+        } elseif (str_contains($q, 'UPDATE wp_azns_vote_windows SET vote_key')) {
+            $this->windows[$a[3]][$a[4]] = ['vote_key'=>$a[0],'owner_hash'=>$a[1],'created_at'=>$a[2],'cancelled'=>0];
+        } elseif (str_contains($q, 'UPDATE wp_azns_vote_windows SET cancelled')) {
+            $this->windows[$a[0]][$a[1]]['cancelled'] = 1;
+        } elseif (str_contains($q, 'INSERT INTO wp_azns_votes')) {
+            $this->votes[$a[0]][$a[1]] ??= ['ip_hash'=>$a[2],'created_at'=>$a[3]];
+        }
         return 1;
     }
     public function delete($table, $where, $format) {
         unset($this->votes[$where['track_key']][$where['voter_hash']]);
         return 1;
     }
+    public function get_var($statement) {
+        [$q,$a] = $statement;
+        return count($this->votes[$a[0]] ?? []);
+    }
     public function get_row($statement, $format) {
         [$q,$a] = $statement;
-        $rows = $this->votes[$a[1]] ?? [];
-        return ['votes'=>count($rows),'liked'=>isset($rows[$a[0]]) ? 1 : 0];
+        return $this->windows[$a[0]][$a[1]] ?? null;
     }
     public function get_results($statement, $format) { return []; }
 }
@@ -91,11 +106,11 @@ check($likes->vote(new Request($base))->data['status'] === 403, 'Reject missing 
 check($likes->vote(new Request($base, array_merge($headers, ['origin'=>'https://foreign.test'])))->data['status'] === 403, 'Reject foreign origins.');
 check($wpdb->writes === 0, 'Unauthorized requests cannot write.');
 $r = $likes->vote(new Request($base, $headers));
-check($r instanceof Response && $r->data === ['votes'=>1,'liked'=>true], 'Save the verified vote.');
+check($r instanceof Response && $r->data['votes'] === 1 && $r->data['liked'] && $r->data['can_toggle'], 'Save the verified vote.');
 $r = $likes->vote(new Request($base, $headers));
 check($r->data['votes'] === 1, 'Repeated like is idempotent.');
 $r = $likes->vote(new Request(array_merge($base, ['liked'=>false]), $headers));
-check($r->data === ['votes'=>0,'liked'=>false], 'Unlike removes the vote.');
+check($r->data['votes'] === 0 && !$r->data['liked'] && $r->data['can_toggle'], 'Unlike removes the vote.');
 $api->song = 'song2';
 check($likes->vote(new Request($base, $headers))->data['status'] === 409, 'Reject stale song.');
 $api->fail = true;
@@ -103,10 +118,42 @@ check($likes->vote(new Request($base, $headers))->data['status'] === 503, 'Fail 
 $GLOBALS['options']['azns_likes_settings']['verification'] = 'browser';
 $before_calls = $api->calls;
 $browser = array_merge($base, ['track'=>['id'=>'song1','title'=>'Track','artist'=>'Artist','art'=>'https://radio.example.test/api/station/first/art/abc.jpg']]);
-check($likes->vote(new Request($browser, $headers))->data === ['votes'=>1,'liked'=>true], 'Explicit compatibility mode saves when upstream is unavailable.');
+$r = $likes->vote(new Request($browser, $headers));
+check($r->data['votes'] === 1 && $r->data['liked'], 'Explicit compatibility mode saves when upstream is unavailable.');
 check($likes->vote(new Request(array_merge($base, ['track'=>['id'=>'other','title'=>'Invalid']]), $headers))->data['status'] === 400, 'Reject mismatched metadata ID.');
-check($likes->vote(new Request(array_merge($browser, ['liked'=>false]), $headers))->data === ['votes'=>0,'liked'=>false], 'Browser-mode unlike removes active vote.');
+$r = $likes->vote(new Request(array_merge($browser, ['liked'=>false]), $headers));
+check($r->data['votes'] === 0 && !$r->data['liked'], 'Browser-mode unlike removes active vote.');
 check($api->calls === $before_calls, 'Browser mode must not make any upstream requests.');
+// Reset best-effort rate counters; identity and database windows must still enforce the rule.
+$GLOBALS['transients'] = [];
+$r = $likes->vote(new Request($browser, $headers));
+$original_expiry = $r->data['expires_at'];
+$original_key = AZNS_Likes::track_key($first, 'song1');
+$ip_hash = array_key_first($wpdb->windows[$original_key]);
+$original_cookie = $_COOKIE;
+$_COOKIE['azns_voter_' . substr(hash('sha256', home_url()), 0, 12)] = str_repeat('b', 64);
+$other = hash_hmac('sha256', 'voter|' . str_repeat('b', 64), wp_salt('auth'));
+$other_headers = ['origin'=>home_url(),'x-azns-vote-token'=>hash_hmac('sha256', 'vote|' . $other, wp_salt('nonce'))];
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.44';
+$r = $likes->vote(new Request($browser, $other_headers));
+check($r->data['votes'] === 1 && $r->data['liked'] && !$r->data['can_toggle'], 'Another browser on the same IP cannot add a vote, including with forged forwarded headers.');
+$r = $likes->vote(new Request(array_merge($browser, ['liked'=>false]), $other_headers));
+check($r->data['votes'] === 1 && !$r->data['can_toggle'], 'Another browser cannot remove the original vote.');
+$_COOKIE = $original_cookie;
+$r = $likes->vote(new Request(array_merge($browser, ['liked'=>false]), $headers));
+check($r->data['votes'] === 0 && $r->data['expires_at'] === $original_expiry, 'Unlike preserves the voting window.');
+$r = $likes->vote(new Request($browser, $headers));
+check($r->data['votes'] === 1 && $r->data['expires_at'] === $original_expiry, 'Re-like restores the original timestamp, not a new vote.');
+$wpdb->windows[$original_key][$ip_hash]['created_at'] = gmdate('Y-m-d H:i:s', time() - AZNS_Likes::VOTE_WINDOW);
+$wpdb->votes[$original_key][$wpdb->windows[$original_key][$ip_hash]['vote_key']]['created_at'] = $wpdb->windows[$original_key][$ip_hash]['created_at'];
+$r = $likes->vote(new Request($browser, $headers));
+check($r->data['votes'] === 2 && $r->data['liked'], 'New vote allowed at 24 hours, old vote retained for charts.');
+$_SERVER['REMOTE_ADDR'] = '192.0.2.2';
+$r = $likes->vote(new Request($browser, $headers));
+check($r->data['votes'] === 3, 'Another IP can vote on the same track.');
+$_SERVER['REMOTE_ADDR'] = '::ffff:192.0.2.2';
+$r = $likes->vote(new Request($browser, $headers));
+check($r->data['votes'] === 3, 'IPv4-mapped IPv6 must not create a duplicate.');
 $likes->charts(new Request(['station'=>'all','period'=>'24h','limit'=>500]));
 check(str_contains($wpdb->prepared[0], 'v.created_at >= %s') && end($wpdb->prepared[1]) === 50, 'Bounded period and limit.');
 $likes->charts(new Request(['station'=>'all','period'=>'all','limit'=>5]));

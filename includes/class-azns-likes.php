@@ -5,6 +5,8 @@ if (!defined('ABSPATH')) { exit; }
 final class AZNS_Likes {
     const OPT = 'azns_likes_settings';
     const SCHEMA = 'azns_likes_schema';
+    const SCHEMA_VERSION = '2';
+    const VOTE_WINDOW = 86400;
     const PERIODS = ['24h' => 86400, '7d' => 604800, '30d' => 2592000, '90d' => 7776000, '365d' => 31536000, 'all' => 0];
     private $stations;
     private $api;
@@ -59,7 +61,7 @@ final class AZNS_Likes {
     }
 
     public static function install() {
-        if (get_option(self::SCHEMA) === '1') return;
+        if (get_option(self::SCHEMA) === self::SCHEMA_VERSION) return;
         // Do not run migrations on ordinary public requests for an unused feature.
         if (!is_admin() && !self::settings()['enabled']) return;
         global $wpdb;
@@ -67,6 +69,7 @@ final class AZNS_Likes {
         $collate = $wpdb->get_charset_collate();
         $tracks = $wpdb->prefix . 'azns_tracks';
         $votes = $wpdb->prefix . 'azns_votes';
+        $windows = $wpdb->prefix . 'azns_vote_windows';
         dbDelta("CREATE TABLE $tracks (
             track_key char(64) NOT NULL,
             source_key char(64) NOT NULL,
@@ -77,22 +80,37 @@ final class AZNS_Likes {
             art_url text NOT NULL,
             PRIMARY KEY  (track_key),
             KEY source_key (source_key)
-        ) $collate;");
+        ) ENGINE=InnoDB $collate;");
         dbDelta("CREATE TABLE $votes (
             track_key char(64) NOT NULL,
             voter_hash char(64) NOT NULL,
+            ip_hash char(64) NOT NULL DEFAULT '',
             created_at datetime NOT NULL,
             PRIMARY KEY  (track_key,voter_hash),
             KEY created_at (created_at,track_key)
-        ) $collate;");
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($tracks))) === $tracks
-            && $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($votes))) === $votes) {
-            update_option(self::SCHEMA, '1', false);
+        ) ENGINE=InnoDB $collate;");
+        dbDelta("CREATE TABLE $windows (
+            track_key char(64) NOT NULL,
+            ip_hash char(64) NOT NULL,
+            vote_key char(64) NOT NULL,
+            owner_hash char(64) NOT NULL,
+            created_at datetime NOT NULL,
+            cancelled tinyint(1) NOT NULL DEFAULT 0,
+            PRIMARY KEY  (track_key,ip_hash)
+        ) ENGINE=InnoDB $collate;");
+        // Row locking and rollback require transactional tables.
+        foreach ([$tracks, $votes, $windows] as $table) {
+            $status = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s', $wpdb->esc_like($table)), ARRAY_A);
+            if (!is_array($status) || strtolower($status['Engine'] ?? '') !== 'innodb') return;
+        }
+        if ($wpdb->get_var("SHOW COLUMNS FROM $votes LIKE 'ip_hash'") === 'ip_hash') {
+            update_option(self::SCHEMA, self::SCHEMA_VERSION, false);
         }
     }
 
     public function menu() {
         add_submenu_page('azns', 'Track Likes & Charts', 'Track Likes & Charts', 'manage_options', 'azns-likes', [$this, 'page']);
+        add_submenu_page('azns', 'Vote Log', 'Vote Log', 'manage_options', 'azns-vote-log', [$this, 'log_page']);
     }
 
     public function register_settings() {
@@ -119,10 +137,98 @@ final class AZNS_Likes {
             <p><label>Controls position <select name="azns_likes_settings[position]"><option value="top" <?php selected($s['position'], 'top'); ?>>Top right</option><option value="bottom" <?php selected($s['position'], 'bottom'); ?>>Bottom right</option></select></label></p>
             <?php submit_button(); ?>
         </form>
-        <h2>Voting rules</h2><p>One active vote per track, station and browser. Listeners can undo a vote while the track is playing. Clearing cookies can bypass browser identity; rate limits help reduce abuse. Server verified mode checks the track against AzuraCast before writing a vote. Browser compatibility mode uses unverified browser metadata.</p>
+        <p><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=azns-vote-log')); ?>">View vote log and rankings</a></p>
+        <?php if (get_option(self::SCHEMA) !== self::SCHEMA_VERSION) : ?><div class="notice notice-error inline"><p>Voting storage is unavailable. The database migration requires three InnoDB tables.</p></div><?php endif; ?>
+        <h2>Voting rules</h2><p>One vote per track, station and IP address in a rolling 24-hour window, for all visitors regardless of login. The original browser may undo or restore its vote within that window. After 24 hours a new vote is permitted; historical votes remain in charts. Shared IP addresses share a window. Only a salted IP fingerprint is stored. Server verified mode checks the track against AzuraCast before writing a vote. Browser compatibility mode uses unverified browser metadata.</p>
         <h2>Top tracks shortcode</h2>
         <p><code>[azura_top_tracks station="all" limit="10" period="7d" show_filters="yes"]</code></p>
         <p>Periods: 24h, 7d, 30d, 90d, 365d, all. Limit: 1–50. Use a configured station shortcode instead of all to show one station.</p>
+        </div>
+        <?php
+    }
+
+    public function log_page() {
+        if (!current_user_can('manage_options')) return;
+        global $wpdb;
+        if (get_option(self::SCHEMA) !== self::SCHEMA_VERSION) {
+            echo '<div class="wrap"><h1>Vote Log</h1><p>Voting database migration is incomplete.</p></div>';
+            return;
+        }
+        $param = static fn($name, $default = '') => isset($_GET[$name]) && is_string($_GET[$name]) ? sanitize_text_field(wp_unslash($_GET[$name])) : $default;
+        $view = $param('view') === 'tracks' ? 'tracks' : 'votes';
+        $period = self::period($param('period', 'all'));
+        $station = sanitize_title($param('station'));
+        $search = $param('s');
+        $sorts = $view === 'tracks'
+            ? ['votes' => 'vote_count', 'date' => 'last_vote', 'station' => 't.station', 'artist' => 't.artist', 'title' => 't.title']
+            : ['date' => 'v.created_at', 'station' => 't.station', 'artist' => 't.artist', 'title' => 't.title', 'ip' => 'v.ip_hash'];
+        $sort = $param('sort', $view === 'tracks' ? 'votes' : 'date');
+        if (!isset($sorts[$sort])) $sort = array_key_first($sorts);
+        $direction = $param('order') === 'asc' ? 'ASC' : 'DESC';
+        $page = max(1, min(100000, (int) $param('paged', '1')));
+        $size = 50;
+        $tracks = $wpdb->prefix . 'azns_tracks';
+        $votes = $wpdb->prefix . 'azns_votes';
+        $where = ['1=1']; $args = [];
+        if ($station !== '') { $where[] = 't.station=%s'; $args[] = $station; }
+        if ($search !== '') {
+            $like = '%' . $wpdb->esc_like($search) . '%';
+            $where[] = '(t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s)';
+            array_push($args, $like, $like, $like);
+        }
+        if (self::PERIODS[$period]) { $where[] = 'v.created_at >= %s'; $args[] = gmdate('Y-m-d H:i:s', time() - self::PERIODS[$period]); }
+        $join = "FROM $votes v INNER JOIN $tracks t ON t.track_key=v.track_key WHERE " . implode(' AND ', $where);
+        $count_expr = $view === 'tracks' ? 'COUNT(DISTINCT t.track_key)' : 'COUNT(*)';
+        $count_query = "SELECT $count_expr $join";
+        $total = (int) $wpdb->get_var($args ? $wpdb->prepare($count_query, $args) : $count_query);
+        $pages = max(1, (int) ceil($total / $size)); $page = min($page, $pages);
+        $select = $view === 'tracks'
+            ? 't.track_key,t.station,t.artist,t.title,COUNT(*) AS vote_count,MAX(v.created_at) AS last_vote'
+            : 't.station,t.artist,t.title,v.ip_hash,v.created_at';
+        $group = $view === 'tracks' ? 'GROUP BY t.track_key,t.station,t.artist,t.title' : '';
+        $tie = $view === 'tracks' ? 't.track_key ASC' : 'v.track_key ASC,v.voter_hash ASC';
+        $query = "SELECT $select $join $group ORDER BY " . $sorts[$sort] . " $direction,$tie LIMIT %d OFFSET %d";
+        $rows = $wpdb->get_results($wpdb->prepare($query, array_merge($args, [$size, ($page - 1) * $size])), ARRAY_A);
+        $params = ['page'=>'azns-vote-log','view'=>$view,'period'=>$period,'station'=>$station,'s'=>$search,'sort'=>$sort,'order'=>strtolower($direction)];
+        $link = static fn($changes) => add_query_arg(array_merge($params, $changes), admin_url('admin.php'));
+        $headers = ['date'=>'Date (UTC)', 'station'=>'Station','artist'=>'Artist','title'=>'Track'];
+        if ($view === 'tracks') $headers = ['votes'=>'Votes','date'=>'Latest vote (UTC)','station'=>'Station','artist'=>'Artist','title'=>'Track'];
+        else $headers['ip'] = 'IP fingerprint';
+        ?>
+        <div class="wrap"><h1>Vote Log &amp; Rankings</h1>
+            <p>Votes stay in the historical charts after the 24-hour voting window expires. Unlike removes the vote from the ranking. IP fingerprints are pseudonymous, not raw addresses.</p>
+            <p><a class="button <?php echo $view === 'votes' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'votes','sort'=>'date','order'=>'desc'])); ?>">Individual votes</a>
+                <a class="button <?php echo $view === 'tracks' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'tracks','sort'=>'votes','order'=>'desc'])); ?>">Track rankings</a></p>
+            <form method="get">
+                <input type="hidden" name="page" value="azns-vote-log"><input type="hidden" name="view" value="<?php echo esc_attr($view); ?>">
+                <input type="hidden" name="sort" value="<?php echo esc_attr($sort); ?>"><input type="hidden" name="order" value="<?php echo esc_attr(strtolower($direction)); ?>">
+                <label>Station <select name="station"><option value="">All stations</option>
+                <?php foreach ($this->stations->all() as $entry) : ?>
+                    <option value="<?php echo esc_attr($entry['shortcode']); ?>" <?php selected($station, $entry['shortcode']); ?>><?php echo esc_html($entry['name']); ?></option>
+                <?php endforeach; ?></select></label>
+                <label>Period <select name="period">
+                <?php foreach (['all'=>'All time','24h'=>'Last 24 hours','7d'=>'Last 7 days','30d'=>'Last 30 days','90d'=>'Last 90 days','365d'=>'Last year'] as $value=>$label) : ?>
+                    <option value="<?php echo esc_attr($value); ?>" <?php selected($period, $value); ?>><?php echo esc_html($label); ?></option>
+                <?php endforeach; ?></select></label>
+                <label>Search <input type="search" name="s" value="<?php echo esc_attr($search); ?>" placeholder="Artist, title or song ID"></label>
+                <?php submit_button('Filter', 'secondary', '', false); ?>
+            </form>
+            <p><?php echo esc_html((string) $total); ?> <?php echo $view === 'tracks' ? 'tracks' : 'votes'; ?> · Page <?php echo esc_html("$page / $pages"); ?></p>
+            <table class="widefat striped"><thead><tr>
+                <?php foreach ($headers as $column=>$label) : ?>
+                    <th scope="col" <?php if ($sort === $column) echo 'aria-sort="' . ($direction === 'ASC' ? 'ascending' : 'descending') . '"'; ?>><a href="<?php echo esc_url($link(['sort'=>$column,'order'=>$sort === $column && $direction === 'DESC' ? 'asc' : 'desc'])); ?>"><?php echo esc_html($label . ($sort === $column ? ($direction === 'ASC' ? ' ↑' : ' ↓') : '')); ?></a></th>
+                <?php endforeach; ?>
+            </tr></thead><tbody>
+                <?php if (!$rows) : ?><tr><td colspan="<?php echo esc_attr((string) count($headers)); ?>"><?php echo is_array($rows) ? 'No votes found.' : 'Unable to read votes.'; ?></td></tr>
+                <?php else : foreach ($rows as $row) : ?><tr>
+                    <?php if ($view === 'tracks') : ?><td><?php echo esc_html($row['vote_count']); ?></td><?php endif; ?>
+                    <td><?php echo esc_html($view === 'tracks' ? $row['last_vote'] : $row['created_at']); ?></td>
+                    <td><?php echo esc_html($row['station']); ?></td><td><?php echo esc_html($row['artist']); ?></td><td><?php echo esc_html($row['title']); ?></td>
+                    <?php if ($view === 'votes') : ?><td><?php echo esc_html($row['ip_hash'] !== '' ? substr($row['ip_hash'], 0, 12) : 'Legacy vote'); ?></td><?php endif; ?>
+                </tr><?php endforeach; endif; ?>
+            </tbody></table>
+            <p><?php if ($page > 1) : ?><a class="button" href="<?php echo esc_url($link(['paged'=>$page-1])); ?>">Previous</a> <?php endif; ?>
+                <?php if ($page < $pages) : ?><a class="button" href="<?php echo esc_url($link(['paged'=>$page+1])); ?>">Next</a><?php endif; ?></p>
         </div>
         <?php
     }
@@ -167,7 +273,7 @@ final class AZNS_Likes {
     }
 
     private function ready() {
-        return get_option(self::SCHEMA) === '1' && self::settings()['enabled'];
+        return get_option(self::SCHEMA) === self::SCHEMA_VERSION && self::settings()['enabled'];
     }
 
     public function session($request) {
@@ -183,27 +289,50 @@ final class AZNS_Likes {
         return $station && self::enabled($station) ? $station : null;
     }
 
-    private function state_data($key, $voter) {
+    // Use the address trusted by the web server; never trust arbitrary forwarded headers.
+    private function ip_hash() {
+        $raw = $_SERVER['REMOTE_ADDR'] ?? '';
+        $packed = is_string($raw) && filter_var($raw, FILTER_VALIDATE_IP) ? inet_pton($raw) : false;
+        if ($packed === false) return '';
+        if (strlen($packed) === 16 && substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff") $packed = substr($packed, 12);
+        return hash_hmac('sha256', 'ip|' . bin2hex($packed), wp_salt('auth'));
+    }
+
+    private function window_active($row, $now) {
+        return is_array($row) && !empty($row['vote_key']) && strtotime($row['created_at'] . ' UTC') + self::VOTE_WINDOW > $now;
+    }
+
+    private function state_data($key, $voter, $ip) {
         global $wpdb;
+        if ($ip === '') return $this->error('ip', 'Client IP unavailable.', 503);
         $table = $wpdb->prefix . 'azns_votes';
-        $row = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) AS votes, COALESCE(MAX(voter_hash = %s), 0) AS liked FROM $table WHERE track_key = %s", $voter, $key), ARRAY_A);
-        if (!is_array($row)) return $this->error('database', 'Voting temporarily unavailable.', 503);
-        return ['votes' => (int) $row['votes'], 'liked' => (bool) $row['liked']];
+        $windows = $wpdb->prefix . 'azns_vote_windows';
+        $count = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE track_key = %s", $key));
+        if ($count === null) return $this->error('database', 'Voting temporarily unavailable.', 503);
+        $row = $wpdb->get_row($wpdb->prepare("SELECT vote_key,owner_hash,created_at,cancelled FROM $windows WHERE track_key=%s AND ip_hash=%s", $key, $ip), ARRAY_A);
+        if ($wpdb->last_error) return $this->error('database', 'Voting temporarily unavailable.', 503);
+        $active = $this->window_active($row, time());
+        return [
+            'votes' => (int) $count,
+            'liked' => $active && !(bool) $row['cancelled'],
+            'can_toggle' => !$active || ($voter !== '' && hash_equals($row['owner_hash'], $voter)),
+            'expires_at' => $active ? strtotime($row['created_at'] . ' UTC') + self::VOTE_WINDOW : null,
+        ];
     }
 
     public function state($request) {
         $station = $this->station($request);
         $song = self::song_id($request['song']);
         if (!$this->ready() || !$station || !$song || !$this->valid_origin($request)) return $this->error('invalid', 'Voting unavailable.', 400);
-        $data = $this->state_data(self::track_key($station, $song), $this->voter());
+        $data = $this->state_data(self::track_key($station, $song), $this->voter(), $this->ip_hash());
         return is_wp_error($data) ? $data : $this->response($data);
     }
 
     private function rate_allowed($voter) {
         // Best-effort throttling. The database unique key independently prevents duplicate votes.
-        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $ip = $this->ip_hash();
         $keys = ['azns_vr_' . substr($voter, 0, 40)];
-        if ($ip !== '') $keys[] = 'azns_vi_' . substr(hash_hmac('sha256', $ip, wp_salt('auth')), 0, 40);
+        if ($ip !== '') $keys[] = 'azns_vi_' . substr($ip, 0, 40);
         foreach ($keys as $index => $key) {
             if ((int) get_transient($key) >= ($index === 0 ? 12 : 60)) return false;
         }
@@ -248,6 +377,8 @@ final class AZNS_Likes {
         if (!$this->valid_origin($request) || !$voter || !hash_equals($this->token($voter), (string) $request->get_header('x-azns-vote-token'))) {
             return $this->error('token', 'Voting session expired; refresh the page.', 403);
         }
+        $ip = $this->ip_hash();
+        if ($ip === '') return $this->error('ip', 'Client IP unavailable.', 503);
         if (!$this->rate_allowed($voter)) return $this->error('rate', 'Too many requests. Try again later.', 429);
         $browser = self::settings()['verification'] === 'browser';
         if ($browser) {
@@ -262,20 +393,42 @@ final class AZNS_Likes {
         $key = self::track_key($station, $song_id);
         $tracks = $wpdb->prefix . 'azns_tracks';
         $votes = $wpdb->prefix . 'azns_votes';
+        $windows = $wpdb->prefix . 'azns_vote_windows';
+        $rollback = function () use ($wpdb) {
+            $wpdb->query('ROLLBACK');
+            return $this->error('database', 'Unable to save vote.', 503);
+        };
+        if ($wpdb->query('START TRANSACTION') === false) return $rollback();
+        // The unique key serializes concurrent votes from the same IP for the same track.
+        if ($liked && $wpdb->query($wpdb->prepare("INSERT INTO $windows (track_key,ip_hash,vote_key,owner_hash,created_at,cancelled) VALUES (%s,%s,'','','1970-01-01 00:00:00',0) ON DUPLICATE KEY UPDATE ip_hash=VALUES(ip_hash)", $key, $ip)) === false) return $rollback();
+        $row = $wpdb->get_row($wpdb->prepare("SELECT vote_key,owner_hash,created_at,cancelled FROM $windows WHERE track_key=%s AND ip_hash=%s FOR UPDATE", $key, $ip), ARRAY_A);
+        if ($wpdb->last_error || ($liked && !$row)) return $rollback();
+        $now = time();
+        $active = $this->window_active($row, $now);
+        $owner = $active && hash_equals($row['owner_hash'], $voter);
+        if (($active && !$owner) || (!$liked && !$active)) {
+            if ($wpdb->query('COMMIT') === false) return $rollback();
+            $data = $this->state_data($key, $voter, $ip);
+            return is_wp_error($data) ? $data : $this->response($data);
+        }
         if ($liked) {
+            $vote_key = $active ? $row['vote_key'] : bin2hex(random_bytes(32));
+            $created = $active ? $row['created_at'] : gmdate('Y-m-d H:i:s', $now);
             $clean = static fn($v) => is_string($v) ? sanitize_text_field($v) : '';
             $art = is_string($song['art'] ?? null) ? esc_url_raw($song['art'], ['https', 'http']) : '';
-            // Unverified browser metadata must not overwrite existing track records.
             $update = $browser ? 'track_key=VALUES(track_key)' : 'artist=VALUES(artist), title=VALUES(title), art_url=VALUES(art_url)';
             $result = $wpdb->query($wpdb->prepare("INSERT INTO $tracks (track_key,source_key,song_id,station,artist,title,art_url) VALUES (%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE $update",
                 $key, self::source_key($station), $song_id, $station['shortcode'], $clean($song['artist'] ?? ''), $clean($song['title'] ?? ''), $art));
-            if ($result === false) return $this->error('database', 'Unable to save track.', 503);
-            $result = $wpdb->query($wpdb->prepare("INSERT INTO $votes (track_key,voter_hash,created_at) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE voter_hash=VALUES(voter_hash)", $key, $voter, gmdate('Y-m-d H:i:s')));
+            if ($result === false) return $rollback();
+            if ($wpdb->query($wpdb->prepare("INSERT INTO $votes (track_key,voter_hash,ip_hash,created_at) VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE voter_hash=VALUES(voter_hash)", $key, $vote_key, $ip, $created)) === false) return $rollback();
+            $result = $wpdb->query($wpdb->prepare("UPDATE $windows SET vote_key=%s,owner_hash=%s,created_at=%s,cancelled=0 WHERE track_key=%s AND ip_hash=%s", $vote_key, $voter, $created, $key, $ip));
         } else {
-            $result = $wpdb->delete($votes, ['track_key' => $key, 'voter_hash' => $voter], ['%s', '%s']);
+            // Preserve the window on unlike: restoring the like reuses its original timestamp.
+            if ($wpdb->delete($votes, ['track_key' => $key, 'voter_hash' => $row['vote_key']], ['%s', '%s']) === false) return $rollback();
+            $result = $wpdb->query($wpdb->prepare("UPDATE $windows SET cancelled=1 WHERE track_key=%s AND ip_hash=%s", $key, $ip));
         }
-        if ($result === false) return $this->error('database', 'Unable to save vote.', 503);
-        $data = $this->state_data($key, $voter);
+        if ($result === false || $wpdb->query('COMMIT') === false) return $rollback();
+        $data = $this->state_data($key, $voter, $ip);
         return is_wp_error($data) ? $data : $this->response($data);
     }
 

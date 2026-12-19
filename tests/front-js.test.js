@@ -695,3 +695,20 @@ test('charts accept period and limit, render votes and update on filter selectio
     assert.equal(requests.at(-1).searchParams.get('period'), '24h');
     assert.equal(h.sockets.length, 0);
 });
+
+
+test('a vote locked by another browser on the same IP cannot be toggled', async () => {
+    let writes = 0;
+    const h = createHarness(async (url) => {
+        if (url.includes('/likes/session')) return response({token:'server-token'});
+        if (url.includes('/likes/state')) return response({liked:true,votes:1,can_toggle:false});
+        if (url.includes('/likes/vote')) { writes++; return response({liked:true,votes:1,can_toggle:false}); }
+        return response({now_playing:{song:{id:'song1',title:'A track'}}});
+    }, 'likes');
+    await flushPromises();
+    const button = h.states[0].controls['.azns-like-button'];
+    assert.equal(button.disabled, true);
+    assert.match(button['aria-label'], /24 hours/);
+    await button.onclick();
+    assert.equal(writes, 0);
+});

@@ -5,6 +5,7 @@
 - Opt-in heart-only player voting with adjustable position and color; vote counts remain in charts.
 - Optional browser compatibility mode for hosting connectivity failures; server verification remains the default.
 - Per-station vote storage, public date-filtered top-track shortcode, and server-side validation.
+- One vote per IP and track per rolling 24 hours; history preserved, admin vote log and sortable rankings.
 - Preserve the official iframe and existing direct API reads and per-station live feed.
 
 ## 1.6.1 — Upcoming Show labels
