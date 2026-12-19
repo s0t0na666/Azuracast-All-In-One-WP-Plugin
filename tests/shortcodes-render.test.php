@@ -186,3 +186,6 @@ $chart = $shortcodes->render(['station'=>'all','limit'=>5,'period'=>'30d'], '', 
 azns_shortcode_assert(str_contains($chart, 'data-type="charts" data-limit="5"') && str_contains($chart, 'value="30d" selected'), 'Top track shortcode supports filters and a custom limit.');
 
 azns_shortcode_assert(!str_contains($player_likes, 'azns-like-track') && !str_contains($player_likes, 'azns-like-count'), 'Only the heart is visible in the player control slot.');
+preg_match('~<iframe[^>]*></iframe>~', $player, $plain_iframe);
+preg_match('~<iframe[^>]*></iframe>~', $player_likes, $likes_iframe);
+azns_shortcode_assert(!empty($plain_iframe[0]) && $plain_iframe[0] === $likes_iframe[0], 'Enabling likes must preserve the original iframe markup, width and height.');
