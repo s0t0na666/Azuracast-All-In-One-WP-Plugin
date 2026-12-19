@@ -88,12 +88,11 @@ final class AZNS_Shortcodes {
                     'server' => $station['url'], 'shortcode' => $station['shortcode'],
                     'rest' => rest_url('azns/v1/station/' . rawurlencode($station['shortcode']) . '/'),
                     'likes' => $this->likes_urls(),
-                    'showCount' => $s['show_count'],
                 ];
                 $this->register_config($id, $config);
                 // Keep the iframe intact; a dedicated right-hand slot avoids covering playback controls.
                 $html = str_replace('class="azns azns-player-embed"', 'class="azns azns-player-embed azns-player-likes azns-' . esc_attr($station['theme']) . ' azns-like-' . esc_attr($s['position']) . '" data-type="likes" style="--azns-heart:' . esc_attr($s['color']) . '"', $html);
-                $html .= '<div class="azns-like-slot"><button type="button" class="azns-like-button" aria-label="Like current track" aria-pressed="false" disabled><span class="azns-heart" aria-hidden="true">♡</span><span class="azns-like-count"></span></button><small class="azns-like-track"></small><small class="azns-status" role="status">Loading track…</small></div>';
+                $html .= '<div class="azns-like-slot"><button type="button" class="azns-like-button" aria-label="Like current track" aria-pressed="false" disabled><span class="azns-heart" aria-hidden="true">♡</span></button><small class="azns-status azns-like-feedback" role="status">Loading track…</small></div>';
                 if ($station['css'] !== '') $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
             }
             $html .= '</div>';

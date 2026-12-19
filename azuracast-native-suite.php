@@ -31,8 +31,8 @@ final class AZNS {
         new AZNS_Likes($this->stations, $this->api);
 
         add_action('wp_enqueue_scripts', function () {
-            wp_register_style('azns', AZNS_URL . 'assets/css/front.css', [], AZNS_VER);
-            wp_register_script('azns', AZNS_URL . 'assets/js/front.js', [], AZNS_VER, true);
+            wp_register_style('azns', AZNS_URL . 'assets/css/front.css', [], AZNS_VER . '-' . filemtime(AZNS_DIR . 'assets/css/front.css'));
+            wp_register_script('azns', AZNS_URL . 'assets/js/front.js', [], AZNS_VER . '-' . filemtime(AZNS_DIR . 'assets/js/front.js'), true);
         });
         add_action('rest_api_init', [$this->api, 'routes']);
     }

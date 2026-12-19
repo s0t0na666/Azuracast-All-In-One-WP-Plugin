@@ -461,7 +461,7 @@
 
     function createVoteFeed(config) {
         const views = new Set();
-        let song = '', label = '', state = null, busy = false, message = 'Loading track…';
+        let song = '', label = '', track = null, state = null, busy = false, message = 'Loading track…';
         let revision = 0, unsubscribe, timer, active = true;
         const emit = () => views.forEach(view => view({ song, label, state, busy, message }));
         const refresh = async () => {
@@ -483,6 +483,8 @@
                 onData(data) {
                     const id = data?.now_playing?.song?.id;
                     const next = typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id) ? id : '';
+                    const info = data?.now_playing?.song;
+                    track = next ? { id: next, artist: typeof info.artist === 'string' ? info.artist : '', title: typeof info.title === 'string' ? info.title : '', art: typeof info.art === 'string' ? info.art : '' } : null;
                     if (next === song && state) return;
                     if (next !== song) {
                         revision++; song = next; state = null; busy = false;
@@ -493,7 +495,7 @@
                 },
                 onStatus(status) {
                     if (status) {
-                        revision++; song = ''; label = ''; state = null; busy = false; message = status; emit();
+                        revision++; song = ''; label = ''; track = null; state = null; busy = false; message = status; emit();
                     }
                 },
             });
@@ -512,14 +514,14 @@
             },
             async toggle() {
                 if (!song || !state || busy || !active) return;
-                const selected = song, desired = !state.liked, seq = ++revision;
+                const selected = song, selectedTrack = track, desired = !state.liked, seq = ++revision;
                 busy = true; message = ''; emit();
                 try {
                     const token = await votingSession(config);
                     if (!active || seq !== revision) return;
                     const data = await likesRequest(config.likes.vote, {}, {
                         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AZNS-Vote-Token': token },
-                        body: JSON.stringify({ station: config.shortcode, song: selected, liked: desired }),
+                        body: JSON.stringify({ station: config.shortcode, song: selected, liked: desired, track: selectedTrack }),
                     });
                     chartRefreshers.forEach(refreshChart => refreshChart());
                     if (active && seq === revision) { state = data; message = ''; }
@@ -539,8 +541,6 @@
         if (!feed) { feed = createVoteFeed(config); voteFeeds.set(key, feed); }
         const button = widget.querySelector('.azns-like-button');
         const heart = widget.querySelector('.azns-heart');
-        const count = widget.querySelector('.azns-like-count');
-        const track = widget.querySelector('.azns-like-track');
         const status = widget.querySelector('.azns-status');
         const view = ({ song, label, state, busy, message }) => {
             const liked = !!state?.liked;
@@ -548,8 +548,7 @@
             button.setAttribute('aria-pressed', String(liked));
             button.setAttribute('aria-label', (liked ? 'Unlike ' : 'Like ') + (label || 'current track'));
             heart.textContent = liked ? '♥' : '♡';
-            count.textContent = config.showCount && state ? String(state.votes) : '';
-            track.textContent = label; track.title = label;
+            button.title = message || (liked ? 'Unlike current track' : 'Like current track');
             status.textContent = message; status.hidden = !message;
         };
         const click = () => feed.toggle();

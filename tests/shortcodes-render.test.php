@@ -184,3 +184,5 @@ azns_shortcode_assert(str_contains($player_likes, 'azns-player-likes azns-dark a
 azns_shortcode_assert(!str_contains($shortcodes->render(['show_likes'=>'no'], '', 'azura_player'), 'azns-like-button'), 'Individual embeds can opt out.');
 $chart = $shortcodes->render(['station'=>'all','limit'=>5,'period'=>'30d'], '', 'azura_top_tracks');
 azns_shortcode_assert(str_contains($chart, 'data-type="charts" data-limit="5"') && str_contains($chart, 'value="30d" selected'), 'Top track shortcode supports filters and a custom limit.');
+
+azns_shortcode_assert(!str_contains($player_likes, 'azns-like-track') && !str_contains($player_likes, 'azns-like-count'), 'Only the heart is visible in the player control slot.');

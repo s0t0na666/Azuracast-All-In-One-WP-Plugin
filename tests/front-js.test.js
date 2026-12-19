@@ -68,7 +68,7 @@ function createHarness(fetchImpl, type = 'next', art = false, extraWidgets = [],
         const shortcode = definition.shortcode || 'test_station';
         const target = new FakeElement('div');
         const status = new FakeElement('small');
-        const controls = Object.fromEntries(['.azns-like-button', '.azns-heart', '.azns-like-count', '.azns-like-track', '.azns-chart-list', '.azns-chart-period'].map(k => [k, new FakeElement('div')]));
+        const controls = Object.fromEntries(['.azns-like-button', '.azns-heart', '.azns-chart-list', '.azns-chart-period'].map(k => [k, new FakeElement('div')]));
         const widget = {
             id,
             dataset: { type: definition.type || 'next', limit: String(definition.limit || 10) },
@@ -98,7 +98,7 @@ function createHarness(fetchImpl, type = 'next', art = false, extraWidgets = [],
             liveLabel: definition.liveLabel,
             upcomingLabel: definition.upcomingLabel,
             likes: definition.likes || { session: '/wp-json/azns/v1/likes/session', state: '/wp-json/azns/v1/likes/state', vote: '/wp-json/azns/v1/likes/vote', charts: '/wp-json/azns/v1/likes/charts' },
-            showCount: true, showVotes: true, period: '7d',
+            showVotes: true, period: '7d',
             autodjLabel: definition.autodjLabel,
         };
     });
@@ -652,6 +652,8 @@ test('likes are shared across players and one live feed, reset on a new song', a
             assert.equal(options.headers['X-AZNS-Vote-Token'], 'server-token');
             const body = JSON.parse(options.body);
             assert.equal(body.song, 'track_a');
+            assert.equal(body.track.id, 'track_a');
+            assert.equal(body.track.title, 'track_a');
             liked = body.liked;
             return response({ liked, votes: liked ? 1 : 0 });
         }
@@ -673,7 +675,7 @@ test('likes are shared across players and one live feed, reset on a new song', a
     h.sockets[0].onmessage({data: JSON.stringify({pub:{data:{np:np()}}})});
     await flushPromises();
     assert.match(buttons[0]['aria-label'], /track_b/);
-    assert.equal(h.states[0].controls['.azns-like-count'].textContent, '0');
+    assert.equal(h.states[0].controls['.azns-heart'].textContent, '♡');
     h.windowListeners.pagehide();
     assert.equal(h.sockets[0].closed, true);
 });

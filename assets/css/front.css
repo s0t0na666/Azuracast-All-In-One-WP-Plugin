@@ -31,9 +31,6 @@
 .azns-like-button:disabled{opacity:.6;cursor:default}
 .azns-like-button[aria-pressed="true"] .azns-heart{color:var(--azns-heart,#e54870)}
 .azns-heart{font-size:25px;line-height:1}
-.azns-like-count{font-size:.75em}
-.azns-like-track{font-size:.7em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-.azns-like-slot .azns-status{font-size:.7em;overflow-wrap:anywhere;margin:0;text-align:center}
 .azns-chart-list{padding-left:1.5em}
 .azns-chart-list li{padding:8px 0;border-bottom:1px solid var(--panel)}
 .azns-chart-row{display:flex;gap:10px;align-items:center}
@@ -41,3 +38,5 @@
 .azns-chart-row .azns-track-meta{flex:1;overflow-wrap:anywhere}
 .azns-chart-votes{white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
 .azns-chart-period{max-width:100%;background:var(--panel);color:var(--fg)}
+
+.azns-like-feedback{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;margin:0!important;padding:0!important}

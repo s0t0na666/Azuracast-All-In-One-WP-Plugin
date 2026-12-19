@@ -37,7 +37,9 @@ class Stations {
 class Api {
     public $song = 'song1';
     public $fail = false;
+    public $calls = 0;
     public function fetch($station) {
+        $this->calls++;
         return $this->fail ? new WP_Error('api', 'offline', []) : ['now_playing'=>['song'=>['id'=>$this->song,'artist'=>'Artist','title'=>'Title']]];
     }
 }
@@ -98,6 +100,13 @@ $api->song = 'song2';
 check($likes->vote(new Request($base, $headers))->data['status'] === 409, 'Reject stale song.');
 $api->fail = true;
 check($likes->vote(new Request($base, $headers))->data['status'] === 503, 'Fail closed if upstream cannot verify track.');
+$GLOBALS['options']['azns_likes_settings']['verification'] = 'browser';
+$before_calls = $api->calls;
+$browser = array_merge($base, ['track'=>['id'=>'song1','title'=>'Track','artist'=>'Artist','art'=>'https://radio.example.test/api/station/first/art/abc.jpg']]);
+check($likes->vote(new Request($browser, $headers))->data === ['votes'=>1,'liked'=>true], 'Explicit compatibility mode saves when upstream is unavailable.');
+check($likes->vote(new Request(array_merge($base, ['track'=>['id'=>'other','title'=>'Invalid']]), $headers))->data['status'] === 400, 'Reject mismatched metadata ID.');
+check($likes->vote(new Request(array_merge($browser, ['liked'=>false]), $headers))->data === ['votes'=>0,'liked'=>false], 'Browser-mode unlike removes active vote.');
+check($api->calls === $before_calls, 'Browser mode must not make any upstream requests.');
 $likes->charts(new Request(['station'=>'all','period'=>'24h','limit'=>500]));
 check(str_contains($wpdb->prepared[0], 'v.created_at >= %s') && end($wpdb->prepared[1]) === 50, 'Bounded period and limit.');
 $likes->charts(new Request(['station'=>'all','period'=>'all','limit'=>5]));

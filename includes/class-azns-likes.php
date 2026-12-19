@@ -31,7 +31,7 @@ final class AZNS_Likes {
                 static fn($v) => is_string($v) ? sanitize_title($v) : '',
                 is_array($value['stations'] ?? null) ? $value['stations'] : []
             )))),
-            'show_count' => !isset($value['show_count']) || !empty($value['show_count']),
+            'verification' => ($value['verification'] ?? '') === 'browser' ? 'browser' : 'server',
             'color' => sanitize_hex_color(is_string($value['color'] ?? null) ? $value['color'] : '') ?: '#e54870',
             'position' => ($value['position'] ?? '') === 'bottom' ? 'bottom' : 'top',
         ];
@@ -113,13 +113,13 @@ final class AZNS_Likes {
                 <label style="display:block"><input type="checkbox" name="azns_likes_settings[stations][]" value="<?php echo esc_attr($station['shortcode']); ?>" <?php checked(in_array($station['shortcode'], $s['stations'], true)); ?>> <?php echo esc_html($station['name']); ?></label>
             <?php endforeach; ?>
             </fieldset>
-            <input type="hidden" name="azns_likes_settings[show_count]" value="0">
-            <p><label><input type="checkbox" name="azns_likes_settings[show_count]" value="1" <?php checked($s['show_count']); ?>> Show vote count</label></p>
+            <p><label>Track verification <select name="azns_likes_settings[verification]"><option value="server" <?php selected($s['verification'], 'server'); ?>>Server verified (recommended)</option><option value="browser" <?php selected($s['verification'], 'browser'); ?>>Browser compatibility mode</option></select></label></p>
+            <p class="description">Choose browser compatibility only if the WordPress host cannot reach the AzuraCast API. The browser supplies the song ID and metadata from the live feed. This cannot independently prove the track is on air; manipulated votes are possible. Duplicate-vote protection and rate limits still apply.</p>
             <p><label>Heart color <input type="color" name="azns_likes_settings[color]" value="<?php echo esc_attr($s['color']); ?>"></label></p>
             <p><label>Controls position <select name="azns_likes_settings[position]"><option value="top" <?php selected($s['position'], 'top'); ?>>Top right</option><option value="bottom" <?php selected($s['position'], 'bottom'); ?>>Bottom right</option></select></label></p>
             <?php submit_button(); ?>
         </form>
-        <h2>Voting rules</h2><p>One active vote per track, station and browser. Listeners can undo a vote while the track is playing. Clearing cookies can bypass browser identity; rate limits help reduce abuse. The currently playing track is verified server-side before writing a vote.</p>
+        <h2>Voting rules</h2><p>One active vote per track, station and browser. Listeners can undo a vote while the track is playing. Clearing cookies can bypass browser identity; rate limits help reduce abuse. Server verified mode checks the track against AzuraCast before writing a vote. Browser compatibility mode uses unverified browser metadata.</p>
         <h2>Top tracks shortcode</h2>
         <p><code>[azura_top_tracks station="all" limit="10" period="7d" show_filters="yes"]</code></p>
         <p>Periods: 24h, 7d, 30d, 90d, 365d, all. Limit: 1–50. Use a configured station shortcode instead of all to show one station.</p>
@@ -211,6 +211,33 @@ final class AZNS_Likes {
         return true;
     }
 
+    // Only allow bounded metadata, and never load an arbitrary third-party image supplied by voters.
+    private function browser_song($station, $song_id, $data) {
+        if (!is_array($data) || self::song_id($data['id'] ?? null) !== $song_id) return null;
+        $song = ['id' => $song_id, 'artist' => '', 'title' => '', 'art' => ''];
+        foreach (['artist', 'title'] as $field) {
+            $value = $data[$field] ?? '';
+            if (!is_string($value) || strlen($value) > 1024) return null;
+            $song[$field] = sanitize_text_field($value);
+        }
+        if ($song['artist'] === '' && $song['title'] === '') return null;
+        $art = $data['art'] ?? '';
+        if (is_string($art) && strlen($art) <= 2048) {
+            $base = wp_parse_url($station['url']);
+            $parts = wp_parse_url($art);
+            if (is_array($parts) && is_array($base)
+                && !isset($parts['user']) && !isset($parts['pass'])
+                && ($parts['scheme'] ?? '') === ($base['scheme'] ?? '')
+                && in_array($parts['scheme'] ?? '', ['http', 'https'], true)
+                && strtolower($parts['host'] ?? '') === strtolower($base['host'] ?? '')
+                && ($parts['port'] ?? null) === ($base['port'] ?? null)
+                && preg_match('~^' . preg_quote(rtrim($base['path'] ?? '', '/') . '/api/station/', '~') . '[a-zA-Z0-9_-]+/art/[a-zA-Z0-9_.-]+$~D', $parts['path'] ?? '') && !isset($parts['query'])) {
+                $song['art'] = esc_url_raw($art, ['https', 'http']);
+            }
+        }
+        return $song;
+    }
+
     public function vote($request) {
         global $wpdb;
         $station = $this->station($request);
@@ -222,17 +249,25 @@ final class AZNS_Likes {
             return $this->error('token', 'Voting session expired; refresh the page.', 403);
         }
         if (!$this->rate_allowed($voter)) return $this->error('rate', 'Too many requests. Try again later.', 429);
-        $np = $this->api->fetch($station);
-        if (is_wp_error($np)) return $this->error('upstream', 'Unable to verify the current track.', 503);
-        $song = $np['now_playing']['song'] ?? [];
-        if (self::song_id($song['id'] ?? null) !== $song_id) return $this->error('changed', 'The current track has changed.', 409);
+        $browser = self::settings()['verification'] === 'browser';
+        if ($browser) {
+            $song = $this->browser_song($station, $song_id, $request['track'] ?? null);
+            if ($liked && !$song) return $this->error('metadata', 'Invalid track information.', 400);
+        } else {
+            $np = $this->api->fetch($station);
+            if (is_wp_error($np)) return $this->error('upstream', 'Unable to verify the current track. Check server connectivity or enable browser compatibility in Track Likes & Charts.', 503);
+            $song = $np['now_playing']['song'] ?? [];
+            if (self::song_id($song['id'] ?? null) !== $song_id) return $this->error('changed', 'The current track has changed.', 409);
+        }
         $key = self::track_key($station, $song_id);
         $tracks = $wpdb->prefix . 'azns_tracks';
         $votes = $wpdb->prefix . 'azns_votes';
         if ($liked) {
             $clean = static fn($v) => is_string($v) ? sanitize_text_field($v) : '';
             $art = is_string($song['art'] ?? null) ? esc_url_raw($song['art'], ['https', 'http']) : '';
-            $result = $wpdb->query($wpdb->prepare("INSERT INTO $tracks (track_key,source_key,song_id,station,artist,title,art_url) VALUES (%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE artist=VALUES(artist), title=VALUES(title), art_url=VALUES(art_url)",
+            // Unverified browser metadata must not overwrite existing track records.
+            $update = $browser ? 'track_key=VALUES(track_key)' : 'artist=VALUES(artist), title=VALUES(title), art_url=VALUES(art_url)';
+            $result = $wpdb->query($wpdb->prepare("INSERT INTO $tracks (track_key,source_key,song_id,station,artist,title,art_url) VALUES (%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE $update",
                 $key, self::source_key($station), $song_id, $station['shortcode'], $clean($song['artist'] ?? ''), $clean($song['title'] ?? ''), $art));
             if ($result === false) return $this->error('database', 'Unable to save track.', 503);
             $result = $wpdb->query($wpdb->prepare("INSERT INTO $votes (track_key,voter_hash,created_at) VALUES (%s,%s,%s) ON DUPLICATE KEY UPDATE voter_hash=VALUES(voter_hash)", $key, $voter, gmdate('Y-m-d H:i:s')));
