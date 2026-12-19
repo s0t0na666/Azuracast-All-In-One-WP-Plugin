@@ -434,10 +434,189 @@
         };
     }
 
+    // Voting rides the existing shared station feed, never a second WebSocket.
+    const voteFeeds = new Map();
+    const sessions = new Map();
+    const chartRefreshers = new Set();
+
+    async function likesRequest(url, params = {}, options = {}) {
+        const endpoint = new URL(url, window.location.href);
+        Object.entries(params).forEach(([key, value]) => endpoint.searchParams.set(key, String(value)));
+        const response = await fetch(endpoint.toString(), { credentials: 'same-origin', cache: 'no-store', ...options });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data?.message || 'Voting service unavailable');
+        return data;
+    }
+
+    function votingSession(config) {
+        const url = config.likes.session;
+        if (!sessions.has(url)) {
+            sessions.set(url, likesRequest(url).then(data => {
+                if (typeof data.token !== 'string' || !data.token) throw new Error('Voting session unavailable');
+                return data.token;
+            }).catch(error => { sessions.delete(url); throw error; }));
+        }
+        return sessions.get(url);
+    }
+
+    function createVoteFeed(config) {
+        const views = new Set();
+        let song = '', label = '', state = null, busy = false, message = 'Loading track…';
+        let revision = 0, unsubscribe, timer, active = true;
+        const emit = () => views.forEach(view => view({ song, label, state, busy, message }));
+        const refresh = async () => {
+            if (!song || busy || !active) return;
+            const seq = ++revision;
+            try {
+                await votingSession(config);
+                const data = await likesRequest(config.likes.state, { station: config.shortcode, song });
+                if (!active || seq !== revision) return;
+                state = data; message = '';
+            } catch (error) {
+                if (!active || seq !== revision) return;
+                state = null; message = error.message;
+            }
+            emit();
+        };
+        const connect = () => {
+            unsubscribe = subscribeNowPlaying(config, {
+                onData(data) {
+                    const id = data?.now_playing?.song?.id;
+                    const next = typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id) ? id : '';
+                    if (next === song && state) return;
+                    if (next !== song) {
+                        revision++; song = next; state = null; busy = false;
+                        label = next ? trackLabel(data.now_playing.song) : '';
+                    }
+                    message = song ? 'Loading vote…' : 'Track unavailable';
+                    emit(); refresh();
+                },
+                onStatus(status) {
+                    if (status) {
+                        revision++; song = ''; label = ''; state = null; busy = false; message = status; emit();
+                    }
+                },
+            });
+            timer = setInterval(refresh, 30000);
+        };
+        return {
+            add(view) {
+                views.add(view); emit();
+                if (views.size === 1) connect();
+            },
+            remove(view) {
+                views.delete(view);
+                if (views.size) return false;
+                active = false; revision++; unsubscribe?.(); clearInterval(timer);
+                return true;
+            },
+            async toggle() {
+                if (!song || !state || busy || !active) return;
+                const selected = song, desired = !state.liked, seq = ++revision;
+                busy = true; message = ''; emit();
+                try {
+                    const token = await votingSession(config);
+                    if (!active || seq !== revision) return;
+                    const data = await likesRequest(config.likes.vote, {}, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AZNS-Vote-Token': token },
+                        body: JSON.stringify({ station: config.shortcode, song: selected, liked: desired }),
+                    });
+                    chartRefreshers.forEach(refreshChart => refreshChart());
+                    if (active && seq === revision) { state = data; message = ''; }
+                } catch (error) {
+                    sessions.delete(config.likes.session);
+                    if (active && seq === revision) message = error.message;
+                } finally {
+                    if (active && seq === revision) { busy = false; emit(); }
+                }
+            },
+        };
+    }
+
+    function initLikes(widget, config) {
+        const key = stationFeedKey(config);
+        let feed = voteFeeds.get(key);
+        if (!feed) { feed = createVoteFeed(config); voteFeeds.set(key, feed); }
+        const button = widget.querySelector('.azns-like-button');
+        const heart = widget.querySelector('.azns-heart');
+        const count = widget.querySelector('.azns-like-count');
+        const track = widget.querySelector('.azns-like-track');
+        const status = widget.querySelector('.azns-status');
+        const view = ({ song, label, state, busy, message }) => {
+            const liked = !!state?.liked;
+            button.disabled = !song || !state || busy;
+            button.setAttribute('aria-pressed', String(liked));
+            button.setAttribute('aria-label', (liked ? 'Unlike ' : 'Like ') + (label || 'current track'));
+            heart.textContent = liked ? '♥' : '♡';
+            count.textContent = config.showCount && state ? String(state.votes) : '';
+            track.textContent = label; track.title = label;
+            status.textContent = message; status.hidden = !message;
+        };
+        const click = () => feed.toggle();
+        button.addEventListener('click', click);
+        feed.add(view);
+        widget._aznsClose = () => {
+            button.removeEventListener('click', click);
+            if (feed.remove(view)) voteFeeds.delete(key);
+            widget._aznsClose = null;
+        };
+    }
+
+    function initCharts(widget, config) {
+        const list = widget.querySelector('.azns-chart-list');
+        const status = widget.querySelector('.azns-status');
+        const select = widget.querySelector('.azns-chart-period');
+        let active = true, revision = 0;
+        const refresh = async () => {
+            const seq = ++revision;
+            try {
+                const rows = await likesRequest(config.likes.charts, {
+                    station: config.shortcode, period: select?.value || config.period, limit: widget.dataset.limit,
+                });
+                if (!active || seq !== revision) return;
+                if (!Array.isArray(rows)) throw new Error('Invalid chart response');
+                list.replaceChildren();
+                rows.forEach(row => {
+                    const item = make('li', '');
+                    const content = make('div', 'azns-chart-row');
+                    if (config.art && typeof row.art_url === 'string' && /^https?:\/\//i.test(row.art_url)) {
+                        const img = make('img', 'azns-art');
+                        img.src = row.art_url; img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+                        img.onerror = () => img.remove();
+                        content.append(img);
+                    }
+                    const meta = make('div', 'azns-track-meta');
+                    meta.append(make('strong', '', row.title || 'Unknown track'), make('small', '', row.artist || ''));
+                    if (config.shortcode === 'all') meta.append(make('small', '', row.station));
+                    content.append(meta);
+                    if (config.showVotes) content.append(make('span', 'azns-chart-votes', '♥ ' + row.votes));
+                    item.append(content); list.append(item);
+                });
+                status.textContent = rows.length ? '' : 'No votes in this period.';
+                status.hidden = rows.length > 0;
+            } catch (error) {
+                if (!active || seq !== revision) return;
+                list.replaceChildren();
+                status.textContent = 'Unable to load top tracks.'; status.hidden = false;
+            }
+        };
+        select?.addEventListener('change', refresh);
+        chartRefreshers.add(refresh);
+        const timer = setInterval(refresh, 60000);
+        refresh();
+        widget._aznsClose = () => {
+            active = false; revision++; clearInterval(timer);
+            select?.removeEventListener('change', refresh); chartRefreshers.delete(refresh);
+            widget._aznsClose = null;
+        };
+    }
+
     function init(widget) {
         const config = configs[widget.id];
         if (!config) return;
         const type = widget.dataset.type;
+        if (type === 'likes') return initLikes(widget, config);
+        if (type === 'charts') return initCharts(widget, config);
         const status = widget.querySelector('.azns-status');
         const limit = Number(widget.dataset.limit) || 10;
         let active = true;

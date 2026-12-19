@@ -21,6 +21,15 @@ Automated checks are configured for pushes to `development` and pull requests ta
 
 The source has been reviewed against the AzuraCast 0.24.0 OpenAPI schema and public route definitions. CI includes PHP CLI regression tests for station settings and URL validation, API proxy behavior, Gutenberg registration/server-render callbacks and attributes, shortcode output/accessibility attributes, diagnostics privacy. The official WordPress Plugin Check reports no errors for the clean plugin archive. Source review and CI tests do **not** replace runtime integration tests against the target AzuraCast instance and a staging WordPress site. See [TODO.md](TODO.md) for the remaining checks.
 
+## Track Likes & Charts (1.7.0 development)
+
+- In **AzuraCast → Track Likes & Charts**, enable voting and select stations. Existing player embeds gain a heart inside a single WordPress wrapper, in a reserved right-side column at the top or bottom. The cross-origin iframe itself is unchanged. Configure the heart color and vote count; use `show_likes="no"` to opt out for an individual embed.
+- Top tracks: `[azura_top_tracks station="mugadavanje" limit="10" period="7d"]`. Use `station="all"` for a combined ranking of enabled stations (station-specific entries remain distinct). Periods: `24h`, `7d`, `30d`, `90d`, `365d`, `all`. Limit 1–50. Optional `show_art`, `show_votes`, `show_filters` (yes/no), and `theme` (light/dark).
+- Votes are scoped by configured server URL, station shortcode and AzuraCast `now_playing.song.id`; `sh_id` is not used. UTC timestamps represent when the active vote was created; unliking removes it. Re-liking starts a new timestamp.
+- The module uses a first-party, pseudonymous browser cookie (one year), a CSRF token, origin validation, best-effort per-browser and hashed-IP throttling, and a unique database key. Cookie deletion or a different browser can bypass identity; this is not an authenticated election system. No raw IP addresses are persisted by this module. Administrators should disclose the voting cookie and retention in their privacy policy. Votes persist if the module is disabled.
+- Public reads use the existing browser snapshot/WebSocket; vote writes require a successful server-side current-track check (existing API proxy cache is five seconds). If hosting DNS blocks the AzuraCast hostname, voting fails closed rather than trusting browser-submitted track metadata. Configure a valid server route before enabling. No AzuraCast API key or core modification is needed.
+- Upgrade creates two per-site tables with dbDelta. Test on staging: upgrade from 1.6.1; enable each station; open two player blocks; verify like/unlike, counter sync, track changes, filters, mobile layout, no duplicate votes, and upstream failures. Confirm cache/CDN excludes the voting REST routes. The standalone AzuraCast public page is not modified by this feature.
+
 ## Gutenberg blocks
 
 Version 1.4.0 added nine dynamic Gutenberg blocks:

@@ -6,6 +6,7 @@ final class AZNS_Shortcodes {
 
     public const CATALOG = [
         'Player & history' => [
+            'azura_top_tracks' => ['Top Tracks', 'Rank tracks by listener votes. Supports limit, period and station.'],
             'azura_player' => ['Player', 'Embed the AzuraCast radio player.'],
             'azura_history' => ['History', 'Embed recently played tracks. Use the Gutenberg History block for a configurable track limit.'],
         ],
@@ -32,7 +33,8 @@ final class AZNS_Shortcodes {
     }
 
     public function render($attributes, $content = '', $tag = '') {
-        $attributes = shortcode_atts(['station' => '', 'limit' => 10, 'native' => false], (array) $attributes, $tag);
+        $attributes = shortcode_atts(['station' => '', 'limit' => 10, 'native' => false, 'show_likes' => 'yes', 'period' => '7d', 'show_filters' => 'yes', 'show_art' => 'yes', 'show_votes' => 'yes', 'theme' => ''], (array) $attributes, $tag);
+        if ($tag === 'azura_top_tracks') return $this->render_charts($attributes);
         $station = $this->stations->get($attributes['station']);
         if (!$station) { return current_user_can('manage_options') ? '<p>Configure an AzuraCast station first.</p>' : ''; }
 
@@ -80,6 +82,20 @@ final class AZNS_Shortcodes {
             ];
             $html = '<div id="' . esc_attr($id) . '" class="azns azns-' . esc_attr($type) . '-embed">';
             $html .= '<iframe src="' . esc_url($embed_url) . '" title="' . esc_attr($station['name'] . ' ' . $titles[$type]) . '" frameborder="0" allowtransparency="true" loading="lazy" style="display:block;width:100%;min-height:' . $height . 'px;height:' . $height . 'px;border:0" allow="autoplay"></iframe>';
+            if ($type === 'player' && class_exists('AZNS_Likes') && AZNS_Likes::enabled($station) && $attributes['show_likes'] !== 'no') {
+                $s = AZNS_Likes::settings();
+                $config = [
+                    'server' => $station['url'], 'shortcode' => $station['shortcode'],
+                    'rest' => rest_url('azns/v1/station/' . rawurlencode($station['shortcode']) . '/'),
+                    'likes' => $this->likes_urls(),
+                    'showCount' => $s['show_count'],
+                ];
+                $this->register_config($id, $config);
+                // Keep the iframe intact; a dedicated right-hand slot avoids covering playback controls.
+                $html = str_replace('class="azns azns-player-embed"', 'class="azns azns-player-embed azns-player-likes azns-' . esc_attr($station['theme']) . ' azns-like-' . esc_attr($s['position']) . '" data-type="likes" style="--azns-heart:' . esc_attr($s['color']) . '"', $html);
+                $html .= '<div class="azns-like-slot"><button type="button" class="azns-like-button" aria-label="Like current track" aria-pressed="false" disabled><span class="azns-heart" aria-hidden="true">♡</span><span class="azns-like-count"></span></button><small class="azns-like-track"></small><small class="azns-status" role="status">Loading track…</small></div>';
+                if ($station['css'] !== '') $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
+            }
             $html .= '</div>';
             return $html;
         }
@@ -117,6 +133,44 @@ final class AZNS_Shortcodes {
 
         // Custom CSS is an administrator-controlled field and applies only to WordPress-rendered components.
         if ($station['css'] !== '') { $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>'; }
+        return $html;
+    }
+
+    private function likes_urls() {
+        return array_combine(['session', 'state', 'vote', 'charts'], array_map(
+            static fn($route) => rest_url('azns/v1/likes/' . $route), ['session', 'state', 'vote', 'charts']
+        ));
+    }
+
+    private function register_config($id, $config) {
+        wp_enqueue_script('azns');
+        wp_add_inline_script('azns', 'window.AZNS=window.AZNS||{};window.AZNS[' . wp_json_encode($id) . ']=' . wp_json_encode($config, JSON_HEX_TAG) . ';', 'before');
+    }
+
+    private function render_charts($attributes) {
+        if (!class_exists('AZNS_Likes') || !AZNS_Likes::settings()['enabled']) return '';
+        $all = $attributes['station'] === 'all';
+        $station = $all ? null : $this->stations->get($attributes['station']);
+        if (!$all && (!$station || !AZNS_Likes::enabled($station))) return '';
+        $id = 'azns-charts-' . wp_generate_password(12, false, false);
+        $period = AZNS_Likes::period($attributes['period']);
+        $theme = in_array($attributes['theme'], ['dark', 'light'], true) ? $attributes['theme'] : ($station['theme'] ?? 'dark');
+        wp_enqueue_style('azns');
+        $this->register_config($id, [
+            'shortcode' => $all ? 'all' : $station['shortcode'], 'likes' => $this->likes_urls(),
+            'art' => $attributes['show_art'] !== 'no', 'showVotes' => $attributes['show_votes'] !== 'no',
+            'period' => $period,
+        ]);
+        $html = '<section id="' . esc_attr($id) . '" class="azns azns-charts azns-' . esc_attr($theme) . '" data-type="charts" data-limit="' . max(1, min(50, absint($attributes['limit']))) . '">';
+        if ($attributes['show_filters'] !== 'no') {
+            $html .= '<label>Period <select class="azns-chart-period">';
+            foreach (['24h'=>'Last 24 hours','7d'=>'Last 7 days','30d'=>'Last 30 days','90d'=>'Last 90 days','365d'=>'Last year','all'=>'All time'] as $value => $label) {
+                $html .= '<option value="' . esc_attr($value) . '"' . ($period === $value ? ' selected' : '') . '>' . esc_html($label) . '</option>';
+            }
+            $html .= '</select></label>';
+        }
+        $html .= '<ol class="azns-chart-list"></ol><small class="azns-status" role="status">Loading top tracks…</small></section>';
+        if ($station && $station['css'] !== '') $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
         return $html;
     }
 }

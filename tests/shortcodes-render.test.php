@@ -170,3 +170,17 @@ $missing = $shortcodes->render(['station' => 'unknown_station'], '', 'azura_next
 azns_shortcode_assert($missing === '', 'A shortcode with an unknown station must not render frontend error details.');
 
 echo "Shortcode rendering and accessibility tests passed.\n";
+
+// Production loads the likes module even when the feature is disabled.
+function get_option($name, $default = false) { return $GLOBALS['likes_options'][$name] ?? $default; }
+function sanitize_title($value) { return strtolower(trim($value)); }
+function sanitize_hex_color($value) { return preg_match('/^#[a-f0-9]{6}$/i', $value) ? $value : null; }
+require_once __DIR__ . '/../includes/class-azns-likes.php';
+$GLOBALS['likes_options'] = [];
+azns_shortcode_assert(!str_contains($shortcodes->render([], '', 'azura_player'), 'azns-like-button'), 'Upgrade must not enable voting by default.');
+$GLOBALS['likes_options'][AZNS_Likes::OPT] = ['enabled'=>1,'stations'=>['test_station'],'color'=>'#e54870'];
+$player_likes = $shortcodes->render([], '', 'azura_player');
+azns_shortcode_assert(str_contains($player_likes, 'azns-player-likes azns-dark azns-like-top') && str_contains($player_likes, 'azns-like-button') && str_contains($player_likes, '<iframe'), 'Enabled player embeds integrate the controls within their wrapper.');
+azns_shortcode_assert(!str_contains($shortcodes->render(['show_likes'=>'no'], '', 'azura_player'), 'azns-like-button'), 'Individual embeds can opt out.');
+$chart = $shortcodes->render(['station'=>'all','limit'=>5,'period'=>'30d'], '', 'azura_top_tracks');
+azns_shortcode_assert(str_contains($chart, 'data-type="charts" data-limit="5"') && str_contains($chart, 'value="30d" selected'), 'Top track shortcode supports filters and a custom limit.');

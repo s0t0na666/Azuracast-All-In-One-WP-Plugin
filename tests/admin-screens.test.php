@@ -85,7 +85,7 @@ $logs = render_admin([$admin, 'logs']);
 ensure(str_contains($cards, 'name="name[0]" value=""'), 'An empty saved display name was replaced with its shortcode.');
 ensure(str_contains($cards, 'name="css[1]"'), 'Station CSS field no longer submits its original key.');
 ensure(str_contains($cards, 'value="second" selected'), 'The saved default station was not selected.');
-ensure(substr_count($catalog, 'data-copy-shortcode') === 9, 'The catalog must offer nine copy buttons.');
+ensure(substr_count($catalog, 'data-copy-shortcode') === 10, 'The catalog must offer ten copy buttons.');
 foreach ($registered as $tag) ensure(str_contains($catalog, '[' . $tag . ']'), 'Registered shortcode missing from catalog: ' . $tag);
 ensure(str_contains($logs, 'name="confirm_clear" value="1" required'), 'Clearing logs must require explicit confirmation.');
 ensure(str_contains($logs, 'Sample &lt;entry&gt;'), 'Log text must be escaped.');

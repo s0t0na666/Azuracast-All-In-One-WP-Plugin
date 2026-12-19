@@ -28,6 +28,9 @@ class FakeElement {
         this.append(...nodes);
     }
 
+    addEventListener(name, handler) { this['on' + name] = handler; }
+    removeEventListener(name, handler) { if (this['on' + name] === handler) delete this['on' + name]; }
+
     setAttribute(name, value) {
         this[name] = value;
     }
@@ -65,16 +68,18 @@ function createHarness(fetchImpl, type = 'next', art = false, extraWidgets = [],
         const shortcode = definition.shortcode || 'test_station';
         const target = new FakeElement('div');
         const status = new FakeElement('small');
+        const controls = Object.fromEntries(['.azns-like-button', '.azns-heart', '.azns-like-count', '.azns-like-track', '.azns-chart-list', '.azns-chart-period'].map(k => [k, new FakeElement('div')]));
         const widget = {
             id,
             dataset: { type: definition.type || 'next', limit: String(definition.limit || 10) },
             querySelector(selector) {
                 if (selector === '.azns-next' || selector === '.azns-indicator' || selector === '.azns-current' || selector === '.azns-history' || selector === '.azns-upcoming') return target;
                 if (selector === '.azns-status') return status;
+                if (controls[selector]) return controls[selector];
                 return null;
             },
         };
-        return { id, shortcode, target, status, widget, art: definition.art ?? false, definition };
+        return { id, shortcode, target, status, widget, controls, art: definition.art ?? false, definition };
     });
 
     const document = {
@@ -92,12 +97,15 @@ function createHarness(fetchImpl, type = 'next', art = false, extraWidgets = [],
             art: state.art,
             liveLabel: definition.liveLabel,
             upcomingLabel: definition.upcomingLabel,
+            likes: definition.likes || { session: '/wp-json/azns/v1/likes/session', state: '/wp-json/azns/v1/likes/state', vote: '/wp-json/azns/v1/likes/vote', charts: '/wp-json/azns/v1/likes/charts' },
+            showCount: true, showVotes: true, period: '7d',
             autodjLabel: definition.autodjLabel,
         };
     });
     const windowListeners = {};
     const window = {
         AZNS: configurations,
+        location: { href: 'https://wp.example.test/' },
         addEventListener(name, callback) {
             windowListeners[name] = callback;
         },
@@ -135,6 +143,7 @@ function createHarness(fetchImpl, type = 'next', art = false, extraWidgets = [],
             const timer = timers.find(item => item.id === id);
             if (timer) timer.cleared = true;
         },
+        setInterval: () => 99, clearInterval: () => {},
         console,
     };
 
@@ -626,4 +635,61 @@ test('labels future playlists Upcoming Show and supports station-specific text',
     await flushPromises();
     assert.match(harness.target.textContent, /Upcoming Show/);
     assert.match(harness.states[1].target.textContent, /Next on air/);
+});
+
+
+test('likes are shared across players and one live feed, reset on a new song', async () => {
+    let liked = false;
+    let current = 'track_a';
+    let sessions = 0;
+    let writes = 0;
+    const np = () => ({ now_playing: { song: { id: current, title: current } } });
+    const h = createHarness(async (url, options) => {
+        if (url.includes('/likes/session')) { sessions++; return response({ token: 'server-token' }); }
+        if (url.includes('/likes/state')) return response({ liked, votes: liked ? 1 : 0 });
+        if (url.includes('/likes/vote')) {
+            writes++;
+            assert.equal(options.headers['X-AZNS-Vote-Token'], 'server-token');
+            const body = JSON.parse(options.body);
+            assert.equal(body.song, 'track_a');
+            liked = body.liked;
+            return response({ liked, votes: liked ? 1 : 0 });
+        }
+        return response(np());
+    }, 'likes', false, [{type: 'likes'}]);
+    await flushPromises();
+    assert.equal(h.sockets.length, 1);
+    assert.equal(sessions, 1);
+    const buttons = h.states.map(s => s.controls['.azns-like-button']);
+    assert.equal(buttons[0].disabled, false);
+    await buttons[0].onclick();
+    await flushPromises();
+    assert.equal(writes, 1);
+    assert.deepEqual(buttons.map(b => b['aria-pressed']), ['true', 'true']);
+    await buttons[1].onclick();
+    await flushPromises();
+    assert.deepEqual(buttons.map(b => b['aria-pressed']), ['false', 'false']);
+    current = 'track_b';
+    h.sockets[0].onmessage({data: JSON.stringify({pub:{data:{np:np()}}})});
+    await flushPromises();
+    assert.match(buttons[0]['aria-label'], /track_b/);
+    assert.equal(h.states[0].controls['.azns-like-count'].textContent, '0');
+    h.windowListeners.pagehide();
+    assert.equal(h.sockets[0].closed, true);
+});
+
+test('charts accept period and limit, render votes and update on filter selection', async () => {
+    const requests = [];
+    const h = createHarness(async url => {
+        requests.push(new URL(url));
+        return response([{title:'Track', artist:'Artist', station:'test_station', votes:7}]);
+    }, 'charts', false, [], 5);
+    await flushPromises();
+    assert.equal(requests[0].searchParams.get('period'), '7d');
+    assert.equal(requests[0].searchParams.get('limit'), '5');
+    assert.match(h.states[0].controls['.azns-chart-list'].textContent, /TrackArtist♥ 7/);
+    const select = h.states[0].controls['.azns-chart-period'];
+    select.value = '24h'; await select.onchange();
+    assert.equal(requests.at(-1).searchParams.get('period'), '24h');
+    assert.equal(h.sockets.length, 0);
 });

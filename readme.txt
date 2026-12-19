@@ -4,7 +4,7 @@ Tags: azuracast, radio, player, streaming, shortcode
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 8.1
-Stable tag: 1.6.1
+Stable tag: 1.7.0
 License: GPL-2.0-or-later
 
 Embeds AzuraCast public pages and provides WordPress components for now playing, Playing Next, playback history, podcasts and schedule.
@@ -16,6 +16,15 @@ AzuraCast Suite connects a WordPress site to one or more AzuraCast stations.
 Public AzuraCast pages are embedded for the player, playback history, podcasts and schedule. WordPress-rendered components provide now playing and Playing Next information using public AzuraCast API endpoints and the live WebSocket feed.
 
 Stations are configured in the plugin settings and stored in the `azns_settings` WordPress option. The plugin does not require a station to be hardcoded into the source.
+
+== Track Likes & Charts ==
+Enable voting under AzuraCast > Track Likes & Charts and select stations. The existing [azura_player] automatically adds controls in the same WordPress wrapper, in a reserved right-hand column. Use show_likes="no" to hide them for an individual embed.
+
+[azura_top_tracks station="all" limit="10" period="7d" show_filters="yes"]
+
+Periods: 24h, 7d, 30d, 90d, 365d, all. Limit: 1–50. Select a configured station instead of all; station-specific chart entries remain separate. Options: show_art, show_votes, show_filters (yes/no), theme (light/dark).
+
+Votes are stored in per-site WordPress tables. One active vote per browser per station and song.id; removing and re-adding a vote gives it a new timestamp. A pseudonymous cookie is used, not the raw IP address. Server-side verification requires WordPress to reach the configured AzuraCast API. If it cannot, voting fails closed even if direct browser playback works.
 
 == Installation ==
 

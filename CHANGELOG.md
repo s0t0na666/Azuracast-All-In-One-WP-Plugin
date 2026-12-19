@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — Track Likes & Charts (development)
+
+- Opt-in integrated player voting, with adjustable heart position, color and counts.
+- Per-station vote storage, public date-filtered top-track shortcode, and server-side validation.
+- Preserve the official iframe and existing direct API reads and per-station live feed.
+
 ## 1.6.1 — Upcoming Show labels
 
 - Display Upcoming Show for future entries by default, with an optional label per station.
