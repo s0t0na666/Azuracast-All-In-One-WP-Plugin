@@ -18,6 +18,7 @@ final class AZNS_Likes {
         add_action('rest_api_init', [$this, 'routes']);
         add_action('admin_menu', [$this, 'menu']);
         add_action('admin_init', [$this, 'register_settings']);
+        add_action('admin_post_azns_reset_votes', [$this, 'handle_reset']);
     }
 
     public static function settings() {
@@ -189,9 +190,9 @@ final class AZNS_Likes {
             }
         } else {
             if ($direction === 'ASC') {
-                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.station,t.artist,t.title,v.ip_hash,v.created_at FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s ORDER BY %i ASC,v.track_key ASC,v.voter_hash ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,v.ip_hash,v.created_at FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s ORDER BY %i ASC,v.track_key ASC,v.voter_hash ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
             } else {
-                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.station,t.artist,t.title,v.ip_hash,v.created_at FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s ORDER BY %i DESC,v.track_key ASC,v.voter_hash ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,v.ip_hash,v.created_at FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s ORDER BY %i DESC,v.track_key ASC,v.voter_hash ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
             }
         }
         $params = ['page'=>'azns-vote-log','view'=>$view,'period'=>$period,'station'=>$station,'s'=>$search,'sort'=>$sort,'order'=>strtolower($direction)];
@@ -201,6 +202,7 @@ final class AZNS_Likes {
         else $headers['ip'] = 'IP fingerprint';
         ?>
         <div class="wrap"><h1>Vote Log &amp; Rankings</h1>
+            <?php $this->reset_controls(); ?>
             <p>Votes stay in the historical charts after the 24-hour voting window expires. Unlike removes the vote from the ranking. IP fingerprints are pseudonymous, not raw addresses.</p>
             <p><a class="button <?php echo $view === 'votes' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'votes','sort'=>'date','order'=>'desc'])); ?>">Individual votes</a>
                 <a class="button <?php echo $view === 'tracks' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'tracks','sort'=>'votes','order'=>'desc'])); ?>">Track rankings</a></p>
@@ -222,20 +224,135 @@ final class AZNS_Likes {
             <table class="widefat striped"><thead><tr>
                 <?php foreach ($headers as $column=>$label) : ?>
                     <th scope="col" <?php if ($sort === $column) echo 'aria-sort="' . ($direction === 'ASC' ? 'ascending' : 'descending') . '"'; ?>><a href="<?php echo esc_url($link(['sort'=>$column,'order'=>$sort === $column && $direction === 'DESC' ? 'asc' : 'desc'])); ?>"><?php echo esc_html($label . ($sort === $column ? ($direction === 'ASC' ? ' ↑' : ' ↓') : '')); ?></a></th>
-                <?php endforeach; ?>
+                <?php endforeach; ?><th scope="col">Actions</th>
             </tr></thead><tbody>
-                <?php if (!$rows) : ?><tr><td colspan="<?php echo esc_attr((string) count($headers)); ?>"><?php echo is_array($rows) ? 'No votes found.' : 'Unable to read votes.'; ?></td></tr>
+                <?php if (!$rows) : ?><tr><td colspan="<?php echo esc_attr((string) (count($headers) + 1)); ?>"><?php echo is_array($rows) ? 'No votes found.' : 'Unable to read votes.'; ?></td></tr>
                 <?php else : foreach ($rows as $row) : ?><tr>
                     <?php if ($view === 'tracks') : ?><td><?php echo esc_html($row['vote_count']); ?></td><?php endif; ?>
                     <td><?php echo esc_html($view === 'tracks' ? $row['last_vote'] : $row['created_at']); ?></td>
                     <td><?php echo esc_html($row['station']); ?></td><td><?php echo esc_html($row['artist']); ?></td><td><?php echo esc_html($row['title']); ?></td>
                     <?php if ($view === 'votes') : ?><td><?php echo esc_html($row['ip_hash'] !== '' ? substr($row['ip_hash'], 0, 12) : 'Legacy vote'); ?></td><?php endif; ?>
+                    <td><a href="<?php echo esc_url($link(['reset_scope'=>'track','reset_target'=>$row['track_key']])); ?>">Reset track</a></td>
                 </tr><?php endforeach; endif; ?>
             </tbody></table>
             <p><?php if ($page > 1) : ?><a class="button" href="<?php echo esc_url($link(['paged'=>$page-1])); ?>">Previous</a> <?php endif; ?>
                 <?php if ($page < $pages) : ?><a class="button" href="<?php echo esc_url($link(['paged'=>$page+1])); ?>">Next</a><?php endif; ?></p>
         </div>
         <?php
+    }
+
+    private static function valid_reset_scope($scope, $target) {
+        if (!is_string($scope) || !is_string($target)) return false;
+        return match ($scope) {
+            'all' => $target === '',
+            'station' => (bool) preg_match('/^[a-z0-9_-]{1,200}$/D', $target),
+            'track' => (bool) preg_match('/^[a-f0-9]{64}$/D', $target),
+            default => false,
+        };
+    }
+
+    private function reset_controls() {
+        global $wpdb;
+        $tracks = $wpdb->prefix . 'azns_tracks';
+        $scope = isset($_GET['reset_scope']) && is_string($_GET['reset_scope']) ? sanitize_text_field(wp_unslash($_GET['reset_scope'])) : '';
+        $target = isset($_GET['reset_target']) && is_string($_GET['reset_target']) ? sanitize_text_field(wp_unslash($_GET['reset_target'])) : '';
+        $base = admin_url('admin.php?page=azns-vote-log');
+        $result = isset($_GET['reset_result']) && is_string($_GET['reset_result']) ? sanitize_text_field(wp_unslash($_GET['reset_result'])) : '';
+        if ($result === 'success') echo '<div class="notice notice-success inline"><p>Selected votes and IP windows were reset. New votes are now possible.</p></div>';
+        if ($result === 'error') echo '<div class="notice notice-error inline"><p>Reset failed. Check database availability and try again.</p></div>';
+        $station_codes = $wpdb->get_col($wpdb->prepare('SELECT DISTINCT station FROM %i ORDER BY station ASC', $tracks));
+        ?>
+        <h2>Reset votes</h2>
+        <p>Reset permanently removes historical votes and their 24-hour IP windows. This does not change station settings.</p>
+        <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
+            <input type="hidden" name="page" value="azns-vote-log">
+            <input type="hidden" name="reset_scope" value="station">
+            <label>Station <select name="reset_target" required><option value="">Choose station</option>
+                <?php foreach ($station_codes as $code) : ?><option value="<?php echo esc_attr($code); ?>"><?php echo esc_html($code); ?></option><?php endforeach; ?>
+            </select></label>
+            <?php submit_button('Reset station…', 'secondary', '', false); ?>
+            <a class="button" href="<?php echo esc_url(add_query_arg('reset_scope','all',$base)); ?>">Reset all votes…</a>
+            <span class="description">For a single track, use its Reset track link below.</span>
+        </form>
+        <?php
+        if (!self::valid_reset_scope($scope, $target)) return;
+        if ($scope === 'track') {
+            $track = $wpdb->get_row($wpdb->prepare('SELECT station,artist,title FROM %i WHERE track_key=%s', $tracks, $target), ARRAY_A);
+            if (!$track) return;
+            $label = $track['artist'] . ' — ' . $track['title'] . ' (' . $track['station'] . ')';
+        } elseif ($scope === 'station') {
+            if (!in_array($target, $station_codes, true)) return;
+            $label = 'Station ' . $target . ' (all stored server URLs for this shortcode)';
+        } else {
+            $label = 'All stations, including previously configured stations';
+        }
+        ?>
+        <div class="notice notice-warning inline">
+            <p><strong>Confirm permanent reset: <?php echo esc_html($label); ?></strong></p>
+            <p>All historical votes and voting windows in this scope will be deleted, regardless of the current date/search filters. This cannot be undone. Type RESET to confirm.</p>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="azns_reset_votes">
+                <input type="hidden" name="reset_scope" value="<?php echo esc_attr($scope); ?>">
+                <input type="hidden" name="reset_target" value="<?php echo esc_attr($target); ?>">
+                <?php wp_nonce_field('azns_reset_votes_' . $scope . '_' . $target); ?>
+                <label>Confirmation <input type="text" name="reset_confirm" required autocomplete="off" pattern="RESET"></label>
+                <?php submit_button('Permanently reset votes', 'delete', '', false); ?>
+                <a href="<?php echo esc_url($base); ?>">Cancel</a>
+            </form>
+        </div>
+        <?php
+    }
+
+    public function handle_reset() {
+        if (!current_user_can('manage_options')) wp_die('Access denied.', '', ['response'=>403]);
+        $posted = static fn($key) => isset($_POST[$key]) && is_string($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
+        $scope = $posted('reset_scope');
+        $target = $posted('reset_target');
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !self::valid_reset_scope($scope, $target) || $posted('reset_confirm') !== 'RESET') {
+            wp_die('Invalid reset request.', '', ['response'=>400]);
+        }
+        check_admin_referer('azns_reset_votes_' . $scope . '_' . $target);
+        $result = $this->reset_votes($scope, $target);
+        wp_safe_redirect(add_query_arg(['page'=>'azns-vote-log','reset_result'=>is_wp_error($result) ? 'error' : 'success'], admin_url('admin.php')));
+        exit;
+    }
+
+    /** Internal admin operation; HTTP requests go through handle_reset() for nonce and confirmation. */
+    public function reset_votes($scope, $target) {
+        global $wpdb;
+        if (!current_user_can('manage_options')) return $this->error('forbidden', 'Access denied.', 403);
+        if (!self::valid_reset_scope($scope, $target)) return $this->error('invalid', 'Invalid reset scope.', 400);
+        if (get_option(self::SCHEMA) !== self::SCHEMA_VERSION) return $this->error('database', 'Voting storage unavailable.', 503);
+        $tracks = $wpdb->prefix . 'azns_tracks';
+        $votes = $wpdb->prefix . 'azns_votes';
+        $windows = $wpdb->prefix . 'azns_vote_windows';
+        $rollback = function () use ($wpdb) {
+            $wpdb->query('ROLLBACK');
+            return $this->error('database', 'Unable to reset votes.', 503);
+        };
+        if ($wpdb->query('START TRANSACTION') === false) return $rollback();
+        // Lock existing parent rows first, in key order. A concurrent vote either
+        // commits before this reset or waits and may create a fresh vote afterwards.
+        $keys = match ($scope) {
+            'track' => $wpdb->get_col($wpdb->prepare('SELECT track_key FROM %i WHERE track_key=%s FOR UPDATE', $tracks, $target)),
+            'station' => $wpdb->get_col($wpdb->prepare('SELECT track_key FROM %i WHERE station=%s ORDER BY track_key FOR UPDATE', $tracks, $target)),
+            'all' => $wpdb->get_col($wpdb->prepare('SELECT track_key FROM %i ORDER BY track_key FOR UPDATE', $tracks)),
+        };
+        if ($wpdb->last_error || !is_array($keys)) return $rollback();
+        $removed = 0;
+        // Delete children before parents; use bounded parameter lists, one transaction.
+        foreach (array_chunk($keys, 250) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '%s'));
+            foreach ([$votes, $windows, $tracks] as $table) {
+                // All identifiers/values are parameters; only placeholder tokens are constructed.
+                $sql = $wpdb->prepare("DELETE FROM %i WHERE track_key IN ($placeholders)", array_merge([$table], $chunk));
+                $count = $wpdb->query($sql);
+                if ($count === false) return $rollback();
+                if ($table === $votes) $removed += $count;
+            }
+        }
+        if ($wpdb->query('COMMIT') === false) return $rollback();
+        return ['votes'=>$removed, 'tracks'=>count($keys)];
     }
 
     private function error($code, $message, $status) {
@@ -312,10 +429,9 @@ final class AZNS_Likes {
         if ($ip === '') return $this->error('ip', 'Client IP unavailable.', 503);
         $table = $wpdb->prefix . 'azns_votes';
         $windows = $wpdb->prefix . 'azns_vote_windows';
-        $count = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE track_key = %s", $key));
-        if ($count === null) return $this->error('database', 'Voting temporarily unavailable.', 503);
-        $row = $wpdb->get_row($wpdb->prepare("SELECT vote_key,owner_hash,created_at,cancelled FROM $windows WHERE track_key=%s AND ip_hash=%s", $key, $ip), ARRAY_A);
-        if ($wpdb->last_error) return $this->error('database', 'Voting temporarily unavailable.', 503);
+        $row = $wpdb->get_row($wpdb->prepare("SELECT (SELECT COUNT(*) FROM %i WHERE track_key=%s) AS vote_count,w.vote_key,w.owner_hash,w.created_at,w.cancelled FROM (SELECT 1) AS anchor LEFT JOIN %i w ON w.track_key=%s AND w.ip_hash=%s", $table, $key, $windows, $key, $ip), ARRAY_A);
+        if ($wpdb->last_error || !is_array($row)) return $this->error('database', 'Voting temporarily unavailable.', 503);
+        $count = $row['vote_count'];
         $active = $this->window_active($row, time());
         return [
             'votes' => (int) $count,
@@ -404,9 +520,23 @@ final class AZNS_Likes {
             return $this->error('database', 'Unable to save vote.', 503);
         };
         if ($wpdb->query('START TRANSACTION') === false) return $rollback();
-        // The unique key serializes concurrent votes from the same IP for the same track.
-        if ($liked && $wpdb->query($wpdb->prepare("INSERT INTO $windows (track_key,ip_hash,vote_key,owner_hash,created_at,cancelled) VALUES (%s,%s,'','','1970-01-01 00:00:00',0) ON DUPLICATE KEY UPDATE ip_hash=VALUES(ip_hash)", $key, $ip)) === false) return $rollback();
-        $row = $wpdb->get_row($wpdb->prepare("SELECT vote_key,owner_hash,created_at,cancelled FROM $windows WHERE track_key=%s AND ip_hash=%s FOR UPDATE", $key, $ip), ARRAY_A);
+        // Lock the parent track before windows/votes. Reset uses the same lock order.
+        if ($liked) {
+            $clean = static fn($v) => is_string($v) ? sanitize_text_field($v) : '';
+            $art = is_string($song['art'] ?? null) ? esc_url_raw($song['art'], ['https', 'http']) : '';
+            if ($wpdb->query($wpdb->prepare("INSERT INTO %i (track_key,source_key,song_id,station,artist,title,art_url) VALUES (%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE track_key=track_key",
+                $tracks, $key, self::source_key($station), $song_id, $station['shortcode'], $clean($song['artist'] ?? ''), $clean($song['title'] ?? ''), $art)) === false) return $rollback();
+        }
+        $parent = $wpdb->get_var($wpdb->prepare("SELECT track_key FROM %i WHERE track_key=%s FOR UPDATE", $tracks, $key));
+        if ($wpdb->last_error || ($liked && $parent !== $key)) return $rollback();
+        if ($parent === null) {
+            if ($wpdb->query('COMMIT') === false) return $rollback();
+            $data = $this->state_data($key, $voter, $ip);
+            return is_wp_error($data) ? $data : $this->response($data);
+        }
+        // The unique key independently prevents duplicate votes for the same IP.
+        if ($liked && $wpdb->query($wpdb->prepare("INSERT INTO %i (track_key,ip_hash,vote_key,owner_hash,created_at,cancelled) VALUES (%s,%s,'','','1970-01-01 00:00:00',0) ON DUPLICATE KEY UPDATE ip_hash=ip_hash", $windows, $key, $ip)) === false) return $rollback();
+        $row = $wpdb->get_row($wpdb->prepare("SELECT vote_key,owner_hash,created_at,cancelled FROM %i WHERE track_key=%s AND ip_hash=%s FOR UPDATE", $windows, $key, $ip), ARRAY_A);
         if ($wpdb->last_error || ($liked && !$row)) return $rollback();
         $now = time();
         $active = $this->window_active($row, $now);
@@ -419,18 +549,13 @@ final class AZNS_Likes {
         if ($liked) {
             $vote_key = $active ? $row['vote_key'] : bin2hex(random_bytes(32));
             $created = $active ? $row['created_at'] : gmdate('Y-m-d H:i:s', $now);
-            $clean = static fn($v) => is_string($v) ? sanitize_text_field($v) : '';
-            $art = is_string($song['art'] ?? null) ? esc_url_raw($song['art'], ['https', 'http']) : '';
-            $update = $browser ? 'track_key=VALUES(track_key)' : 'artist=VALUES(artist), title=VALUES(title), art_url=VALUES(art_url)';
-            $result = $wpdb->query($wpdb->prepare("INSERT INTO $tracks (track_key,source_key,song_id,station,artist,title,art_url) VALUES (%s,%s,%s,%s,%s,%s,%s) ON DUPLICATE KEY UPDATE $update",
-                $key, self::source_key($station), $song_id, $station['shortcode'], $clean($song['artist'] ?? ''), $clean($song['title'] ?? ''), $art));
-            if ($result === false) return $rollback();
-            if ($wpdb->query($wpdb->prepare("INSERT INTO $votes (track_key,voter_hash,ip_hash,created_at) VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE voter_hash=VALUES(voter_hash)", $key, $vote_key, $ip, $created)) === false) return $rollback();
-            $result = $wpdb->query($wpdb->prepare("UPDATE $windows SET vote_key=%s,owner_hash=%s,created_at=%s,cancelled=0 WHERE track_key=%s AND ip_hash=%s", $vote_key, $voter, $created, $key, $ip));
+            if (!$browser && $wpdb->update($tracks, ['artist'=>$clean($song['artist'] ?? ''), 'title'=>$clean($song['title'] ?? ''), 'art_url'=>$art], ['track_key'=>$key], ['%s','%s','%s'], ['%s']) === false) return $rollback();
+            if ($wpdb->query($wpdb->prepare("INSERT INTO %i (track_key,voter_hash,ip_hash,created_at) VALUES (%s,%s,%s,%s) ON DUPLICATE KEY UPDATE voter_hash=voter_hash", $votes, $key, $vote_key, $ip, $created)) === false) return $rollback();
+            $result = $wpdb->query($wpdb->prepare("UPDATE %i SET vote_key=%s,owner_hash=%s,created_at=%s,cancelled=0 WHERE track_key=%s AND ip_hash=%s", $windows, $vote_key, $voter, $created, $key, $ip));
         } else {
             // Preserve the window on unlike: restoring the like reuses its original timestamp.
             if ($wpdb->delete($votes, ['track_key' => $key, 'voter_hash' => $row['vote_key']], ['%s', '%s']) === false) return $rollback();
-            $result = $wpdb->query($wpdb->prepare("UPDATE $windows SET cancelled=1 WHERE track_key=%s AND ip_hash=%s", $key, $ip));
+            $result = $wpdb->query($wpdb->prepare("UPDATE %i SET cancelled=1 WHERE track_key=%s AND ip_hash=%s", $windows, $key, $ip));
         }
         if ($result === false || $wpdb->query('COMMIT') === false) return $rollback();
         $data = $this->state_data($key, $voter, $ip);
@@ -457,7 +582,7 @@ final class AZNS_Likes {
         }
         $args[] = $limit;
         $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,t.art_url,COUNT(*) AS votes FROM $tracks t INNER JOIN $votes v ON t.track_key=v.track_key WHERE $where GROUP BY t.track_key,t.station,t.artist,t.title,t.art_url ORDER BY votes DESC,t.track_key ASC LIMIT %d", $args), ARRAY_A);
-        return is_array($rows) ? $this->response($rows) : $this->error('database', 'Charts temporarily unavailable.', 503);
+        return !$wpdb->last_error && is_array($rows) ? $this->response($rows) : $this->error('database', 'Charts temporarily unavailable.', 503);
     }
 
     public function routes() {

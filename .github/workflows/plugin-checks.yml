@@ -130,3 +130,21 @@ jobs:
           wp plugin install "$RUNNER_TEMP"/wp-package/azuracast-native-suite-*.zip --activate --path="$RUNNER_TEMP/wp"
       - name: Exercise actual WordPress REST callbacks, database migration and admin sorting
         run: wp eval-file "$GITHUB_WORKSPACE/tests/integration/wordpress-likes.php" --path="$RUNNER_TEMP/wp"
+      - name: Concurrent duplicate votes and reset integrity
+        run: |
+          export AZNS_RACE_DIR="$(mktemp -d)"
+          worker() { wp eval-file "$GITHUB_WORKSPACE/tests/integration/concurrent-votes.php" "$1" --path="$RUNNER_TEMP/wp"; }
+          wait_lock() { for i in {1..100}; do test -f "$AZNS_RACE_DIR/locked" && return 0; sleep .1; done; return 1; }
+          worker first & first=$!
+          wait_lock
+          worker second & second=$!
+          wait "$first"
+          wait "$second"
+          worker assert-votes
+          rm "$AZNS_RACE_DIR/locked"
+          worker hold & first=$!
+          wait_lock
+          worker reset & second=$!
+          wait "$first"
+          wait "$second"
+          worker assert-reset

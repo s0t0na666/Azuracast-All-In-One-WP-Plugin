@@ -6,6 +6,9 @@
 - Optional browser compatibility mode for hosting connectivity failures; server verification remains the default.
 - Per-station vote storage, public date-filtered top-track shortcode, and server-side validation.
 - One vote per IP and track per rolling 24 hours; history preserved, admin vote log and sortable rankings.
+- Compact player wrapper vertical spacing; preserve the iframe and heart size.
+- Administrator-only per-track, per-station and global vote reset with scoped nonce, typed confirmation and transactional deletion; shared parent locks prevent reset/vote races.
+- Real database rollback and concurrent vote/reset regression tests.
 - Preserve the official iframe and existing direct API reads and per-station live feed.
 
 ## 1.6.1 — Upcoming Show labels

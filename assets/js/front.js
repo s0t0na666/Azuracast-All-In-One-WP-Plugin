@@ -87,7 +87,8 @@
                 episodes.replaceChildren(make('small', '', 'Episode listing unavailable: podcast ID is missing.'));
                 return;
             }
-            const url = config.rest + 'podcast-episodes?podcast_id=' + encodeURIComponent(podcast.id);
+            const endpoint = config.rest + 'podcast-episodes';
+            const url = endpoint + (endpoint.includes('?') ? '&' : '?') + 'podcast_id=' + encodeURIComponent(podcast.id);
             fetch(url).then(response => {
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 return response.json();

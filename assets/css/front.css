@@ -2,6 +2,7 @@
 .azns *{box-sizing:border-box}
 .azns-light{--bg:#f7faf8;--panel:#fff;--fg:#17231c;--muted:#59675e;--accent:#168c4c}
 .azns-player-embed,.azns-history-embed,.azns-podcasts-embed,.azns-schedule-embed{display:block;padding:0!important;border:0!important;background:transparent!important;overflow:hidden;border-radius:0!important;max-width:100%}
+.azns.azns-player-embed{margin-block:var(--azns-player-spacing,4px)}
 .azns-player-embed iframe,.azns-history-embed iframe,.azns-podcasts-embed iframe,.azns-schedule-embed iframe{display:block;width:100%;max-width:100%;vertical-align:middle}
 .azns-track-meta{display:flex;flex-direction:column;gap:4px;min-width:0}
 .azns-art{width:72px;height:72px;object-fit:cover;border-radius:8px}

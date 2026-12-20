@@ -47,6 +47,7 @@ class Api {
 class Database {
     public $prefix = 'wp_';
     public $votes = [];
+    public $tracks = [];
     public $windows = [];
     public $last_error = '';
     public $prepared = [];
@@ -59,6 +60,8 @@ class Database {
         if (is_string($statement)) return 1; // transaction controls
         [$q,$a] = $statement;
         $this->writes++;
+        if (str_contains($q, "%i")) { $q = preg_replace("/%i/", array_shift($a), $q, 1); }
+        if (str_contains($q, "INSERT INTO wp_azns_tracks")) { $this->tracks[$a[0]] = true; return 1; }
         if (str_contains($q, 'INSERT INTO wp_azns_vote_windows')) {
             $this->windows[$a[0]][$a[1]] ??= ['vote_key'=>'','owner_hash'=>'','created_at'=>'1970-01-01 00:00:00','cancelled'=>0];
         } elseif (str_contains($q, 'UPDATE wp_azns_vote_windows SET vote_key')) {
@@ -70,17 +73,20 @@ class Database {
         }
         return 1;
     }
+    public function update(...$args) { return 1; }
     public function delete($table, $where, $format) {
         unset($this->votes[$where['track_key']][$where['voter_hash']]);
         return 1;
     }
     public function get_var($statement) {
         [$q,$a] = $statement;
+        if (str_contains($q, "SELECT track_key FROM %i")) return isset($this->tracks[$a[1]]) ? $a[1] : null;
         return count($this->votes[$a[0]] ?? []);
     }
     public function get_row($statement, $format) {
         [$q,$a] = $statement;
-        return $this->windows[$a[0]][$a[1]] ?? null;
+        if (str_contains($q, 'AS vote_count')) return ['vote_count'=>count($this->votes[$a[1]] ?? [])] + ($this->windows[$a[3]][$a[4]] ?? []);
+        return $this->windows[$a[1]][$a[2]] ?? null;
     }
     public function get_results($statement, $format) { return []; }
 }

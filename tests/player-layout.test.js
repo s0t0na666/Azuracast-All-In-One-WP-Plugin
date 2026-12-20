@@ -22,3 +22,8 @@ test('like overlay preserves player layout and reduces heart by 10%', () => {
     assert.match(button, /pointer-events:auto/);
     assert.match(rule('.azns-heart'), /font-size:22\.5px/);
 });
+
+test('player has compact vertical spacing without changing iframe dimensions', () => {
+    assert.match(rule('.azns.azns-player-embed'), /margin-block:var\(--azns-player-spacing,4px\)/);
+    assert.doesNotMatch(rule('.azns.azns-player-embed'), /height|width|transform|padding/);
+});

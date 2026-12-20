@@ -105,4 +105,42 @@ foreach (['votes','tracks'] as $view) {
         azns_ci_check($wpdb->last_error === '' && str_contains($html,'CI Track'),'Admin log query failed: ' . $wpdb->last_error);
     }
 }
+// Confirm reset links, confirmation scope and nonce render for administrators.
+$_GET = ['view'=>'tracks','reset_scope'=>'track','reset_target'=>$track_key];
+ob_start(); $likes->log_page(); $html=ob_get_clean();
+azns_ci_check(str_contains($html,'Permanently reset votes') && str_contains($html,'_wpnonce') && str_contains($html,$track_key),'Reset confirmation missing');
+$settings_before = get_option(AZNS_Likes::OPT);
+$stations_before = get_option(AZNS_Stations::OPT);
+wp_set_current_user(0);
+azns_ci_check(is_wp_error($likes->reset_votes('all','')),'Anonymous reset accepted');
+wp_set_current_user((int)get_user_by('login','ciadmin')->ID);
+azns_ci_check(is_wp_error($likes->reset_votes('all','unexpected')),'Invalid scope accepted');
+$count = static fn($table,$k) => (int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE track_key=%s',$table,$k));
+$second_key = AZNS_Likes::track_key(AZNS::get()->stations->get('second'),'song1');
+$before = [$count($votes,$track_key),$count($windows,$track_key),$count($tracks,$track_key)];
+// Force a genuine database failure after deleting votes, before deleting IP windows.
+$failure = static fn($sql) => str_starts_with($sql,'DELETE FROM `' . $windows . '`') ? 'DELETE FROM non_existent_ci_table' : $sql;
+add_filter('query',$failure);
+$previous_suppress = $wpdb->suppress_errors(true);
+$failed = $likes->reset_votes('track',$track_key);
+$wpdb->suppress_errors($previous_suppress);
+remove_filter('query',$failure);
+azns_ci_check(is_wp_error($failed) && $before === [$count($votes,$track_key),$count($windows,$track_key),$count($tracks,$track_key)],'Reset rollback lost data');
+$r = $likes->reset_votes('track',$track_key);
+azns_ci_check(!is_wp_error($r) && $r['votes'] === 3 && $count($votes,$track_key) === 0 && $count($windows,$track_key) === 0 && $count($tracks,$track_key) === 0,'Track reset failed');
+azns_ci_check($count($votes,$key) === 1 && $count($votes,$second_key) === 1,'Track reset touched unrelated votes');
+$r = azns_ci_response(azns_ci_request('GET','likes/state',['station'=>'ci_radio','song'=>'song1'],$headers));
+azns_ci_check(!$r['liked'] && $r['can_toggle'] && $r['votes'] === 0 && $r['expires_at'] === null,'Heart state stale after reset');
+$charts = azns_ci_response(azns_ci_request('GET','likes/charts',['station'=>'ci_radio','period'=>'all','limit'=>10]));
+azns_ci_check(count($charts) === 1 && $charts[0]['track_key'] === $key,'Chart stale after reset');
+$r = $likes->reset_votes('station','ci_radio');
+azns_ci_check(!is_wp_error($r) && $count($votes,$key) === 0 && $count($tracks,$key) === 0 && $count($votes,$second_key) === 1,'Station reset scope failed');
+$r = $likes->reset_votes('all','');
+azns_ci_check(!is_wp_error($r),'All reset failed');
+foreach ([$votes,$windows,$tracks] as $table) azns_ci_check((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$table)) === 0,'Records left after reset');
+azns_ci_check($settings_before === get_option(AZNS_Likes::OPT) && $stations_before === get_option(AZNS_Stations::OPT),'Reset changed settings');
+update_option(AZNS_Likes::OPT, array_replace($settings_before,['verification'=>'browser']));
+$r = $cast($base,$headers);
+azns_ci_check($r['votes'] === 1 && $r['liked'],'Could not vote again after reset');
+$likes->reset_votes('all','');
 echo 'WordPress ' . get_bloginfo('version') . ', PHP ' . PHP_VERSION . ', database ' . $wpdb->db_version() . ": real database/REST checks passed.\n";

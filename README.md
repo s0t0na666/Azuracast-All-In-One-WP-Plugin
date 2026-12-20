@@ -42,6 +42,12 @@ On cPanel/shared or Managed WordPress, no shell access, Node.js, background work
 - Public reads use the existing browser snapshot/WebSocket. Server verified mode (default) requires a successful server-side current-track check (existing API proxy cache is five seconds). If hosting cannot reach AzuraCast, an administrator can explicitly choose Browser compatibility mode under Track Likes & Charts. It uses browser-submitted song ID and bounded metadata without an upstream call, so track authenticity cannot be guaranteed. Duplicate prevention, CSRF and throttling remain active. Browser metadata cannot overwrite existing track records. No AzuraCast API key or core modification is needed.
 - Upgrade creates/migrates three per-site InnoDB tables with dbDelta and preserves legacy vote history; existing cookie-only votes cannot be linked retroactively to IP windows. **AzuraCast → Vote Log** provides administrator-only individual vote history and grouped track rankings, filters, search, sorting and pagination. Test on staging: upgrade from 1.6.1; enable each station; open two player blocks; verify like/unlike, heart state sync, track changes, filters, mobile layout, no duplicate votes, and upstream failures. Confirm cache/CDN excludes the voting REST routes. The standalone AzuraCast public page is not modified by this feature.
 
+### Reset votes and player spacing
+
+In **AzuraCast → Vote Log**, use **Reset track**, **Reset station**, or **Reset all votes**. The confirmation screen identifies the exact scope and requires typing RESET. Reset permanently deletes historical votes, matching IP windows and track records; it does not alter settings. A station reset covers all stored server URLs for its shortcode. Date/search filters do not limit the reset. Voting and reset acquire the same track lock and writes are transactional. A new vote may arrive after a successful reset. Refresh charts/player to see current state (automatic refresh every 60/30 seconds).
+
+The WordPress player wrapper now uses a compact 4px vertical margin (customize with `--azns-player-spacing`). Player iframe size, overlay and audio controls are unchanged. The embedded AzuraCast page and builder container can have independent padding; confirm actual layout on staging.
+
 ## Gutenberg blocks
 
 Version 1.4.0 added nine dynamic Gutenberg blocks:

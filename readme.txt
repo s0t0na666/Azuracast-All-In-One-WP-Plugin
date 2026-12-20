@@ -26,6 +26,8 @@ Periods: 24h, 7d, 30d, 90d, 365d, all. Limit: 1–50. Select a configured statio
 
 Votes are stored in per-site WordPress tables. One vote per IP address, station and song.id in a rolling 24-hour window for all visitors; unlike/re-like preserves the original timestamp. Historical votes remain in charts. A pseudonymous cookie and salted IP fingerprint are used, not the raw IP address. The Vote Log admin screen provides sortable history and track rankings. Server verified mode requires WordPress to reach the configured AzuraCast API. If it cannot, administrators can opt into Browser compatibility mode, which uses unverified browser metadata; duplicate-vote protection remains, but authenticity cannot be guaranteed. Only the heart is shown on the player; counts remain available in charts.
 
+In Vote Log, administrators can reset one track, one station shortcode, or all votes. The reset confirmation requires typing RESET and removes historical votes and matching IP windows without changing station settings. The player wrapper uses compact vertical spacing; the official iframe dimensions remain unchanged.
+
 == Installation ==
 
 1. Upload the `azuracast-native-suite` plugin folder to `/wp-content/plugins/`, or upload the plugin ZIP through the WordPress Plugins screen.

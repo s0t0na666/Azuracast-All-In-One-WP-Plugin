@@ -79,7 +79,7 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 - [ ] **Administrator vote reset:** Add a clearly scoped reset in the Vote Log settings (single track, selected station, or all stations). Require administrator permissions, a nonce and explicit confirmation showing the scope and that historical votes will be deleted. Do not reset other station configuration or plugin settings.
 - [ ] **Vote persistence and deletion integrity:** Verify actual WordPress database behavior, not just mocked tests. Test like, unlike, re-like, concurrent submissions, duplicate prevention across browsers sharing the same IP, 24-hour window expiry and historical chart counts, and upgrade from existing vote records. Ensure reset removes the chosen vote history and matching IP windows atomically, leaves unrelated records intact, and updates Vote Log, public charts and heart state after refresh. Test clean failure/rollback and confirm no orphaned records or stale counts.
 
-Deferred at the maintainer's request; record only, do not implement or reset any votes yet.
+Implementation resumed at maintainer request. Compact WordPress wrapper spacing and scoped administrator resets are implemented on the feature branch; the iframe internals and live sites are unchanged. Automated rollback and concurrency checks are configured. Keep the above checkboxes open until CI results and actual staging behavior are verified. Do not reset live votes as part of testing.
 
 ## Architecture and operational notes
 
