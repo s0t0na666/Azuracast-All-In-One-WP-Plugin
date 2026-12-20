@@ -73,7 +73,7 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 
 - [x] Use Upcoming Show for future entries by default and allow a per-station override.
 
-## 1.7.0 — Track Likes & Charts release candidate
+## 1.7.0 — Track Likes & Charts
 
 ### Implemented and verified in CI
 
@@ -85,13 +85,14 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 - [x] PHP 8.1–8.6, WordPress 7.2 integration with MariaDB 10.6/MySQL 5.7, 8.0, 8.4, JavaScript regression tests, Plugin Check and clean ZIP.
 - [x] Maintainer reports the updated appearance and functionality look OK in staging.
 
-- [x] Single color for outline/filled heart, replacing the previous optional hover-color setting at maintainer request. Button background remains transparent, including theme-generated hover/active/focus styling; final staging verification pending.
+- [x] Single color for outline/filled heart, replacing the previous optional hover-color setting at maintainer request. Button background remains transparent, including theme-generated hover/active/focus styling; CI and maintainer staging feedback confirmed.
 
-### Remaining before release
+### Release approval and follow-up
 
-- [ ] Final staging smoke test: confirm all reset scopes, re-voting after reset, current charts, heart colors, mobile/desktop admin and player appearance, existing shortcodes/blocks and upgrade from 1.6.1 without losing configuration. Use disposable test data; do not reset live votes.
-- [ ] Review remaining Plugin Check warnings (prepared SQL identifiers and direct database access), chart/log queries at larger vote volumes and managed/shared hosting cache, proxy, REST and upstream DNS behavior.
-- [ ] Update docs/changelog, run final CI, verify installable ZIP and obtain maintainer approval before merging or publishing v1.7.0.
+- [x] Maintainer confirmed the final test build functions as expected and explicitly approved the GitHub production release v1.7.0.
+- [ ] Follow-up: repeat a clean 1.6.1-to-1.7.0 upgrade on representative real hosting plans, verify mobile/desktop and builder variations, without resetting live votes.
+- [ ] Follow-up: review remaining Plugin Check warnings (prepared SQL identifiers and direct database access), chart/log queries at larger vote volumes and managed/shared hosting cache, proxy, REST and upstream DNS behavior.
+- [x] Release documentation and changelog prepared; feature CI and installable ZIP checks passed, and maintainer approval received. Final release workflow verifies the tagged ZIP.
 
 Older unchecked items above remain a separate backlog, particularly native builder integrations, temporary network recovery and log-file access verification; they are not automatically part of the 1.7.0 release scope.
 
@@ -104,7 +105,7 @@ Older unchecked items above remain a separate backlog, particularly native build
 - [ ] Opt-in sticky mini-player, with responsive controls and playback lifecycle testing.
 - [ ] Gutenberg Top Tracks block exposing station, period, limit, artwork, vote counts and filter settings.
 
-These six proposals were approved by the maintainer for the next version. Keep them separate from the 1.7.0 release candidate.
+These six proposals were approved by the maintainer for the next version. Keep them separate from the 1.7.0 release.
 
 ## Architecture and operational notes
 

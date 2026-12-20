@@ -2,7 +2,7 @@
 Contributors: s0t0na666
 Tags: azuracast, radio, player, streaming, shortcode
 Requires at least: 6.2
-Tested up to: 6.8
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 1.7.0
 License: GPL-2.0-or-later
@@ -72,6 +72,13 @@ location ^~ /wp-content/uploads/azuracast-logs/ {
 ```
 
 == Changelog ==
+
+= 1.7.0 =
+* Opt-in track likes inside the official player, with one configurable heart color, transparent background and adjustable position.
+* One vote per track, station and IP per rolling 24 hours; historical charts and anonymous or logged-in voting.
+* Top Tracks shortcode with station, period and count controls.
+* Sortable administrator vote log and confirmed transactional reset for one track, one station or all stations.
+* Shared admin navigation, responsive settings panels, browser compatibility mode for restricted hosting and PHP 8.1–8.6 regression coverage.
 
 = 1.6.1 =
 * Display Upcoming Show by default for future entries and allow a custom label per station.

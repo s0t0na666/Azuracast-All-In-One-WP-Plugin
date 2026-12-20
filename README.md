@@ -4,7 +4,7 @@ WordPress plugin for embedding AzuraCast public pages and displaying radio compo
 
 ## Development status
 
-Latest published release: [1.6.1](https://github.com/s0t0na666/WP-Azura-shortcode/releases/tag/v1.6.1).
+Current release: [1.7.0](https://github.com/s0t0na666/WP-Azura-shortcode/releases/tag/v1.7.0).
 
 The plugin uses AzuraCast public-page embeds for the full Player, History shortcode, Podcasts, and Schedule interfaces. The Gutenberg History block is a native WordPress list sourced from AzuraCast's `song_history` data and applies its own display limit. A compact Upcoming Show component reads AzuraCast's public Schedule endpoint and displays the next returned schedule entry. Standalone Now Playing/Playing Next components consume AzuraCast's own Now Playing data instead of creating or estimating metadata in WordPress.
 
@@ -33,7 +33,7 @@ On cPanel/shared or Managed WordPress, no shell access, Node.js, background work
 - The diagnostics directory is writable and inaccessible over HTTP; on Nginx configure a deny rule or use AZNS_LOG_DIR outside the document root.
 - Validate the exact PHP/WordPress/database versions, host caching, REST/WAF policy and upstream connectivity on the actual plan before deploying. Older EOL database versions are not recommended.
 
-## Track Likes & Charts (1.7.0 development)
+## Track Likes & Charts (1.7.0)
 
 - In **AzuraCast → Track Likes & Charts**, enable voting and select stations. Existing player embeds gain a heart inside a single WordPress wrapper, as a compact overlay at the top or lower right; the original iframe width and control layout are preserved. Top right is recommended, as the cross-origin player may change its control positions at narrow widths. Custom CSS can adjust the offsets with `--azns-like-right`, `--azns-like-top` and `--azns-like-bottom`. The cross-origin iframe itself is unchanged. Configure one heart color for all enabled stations: outline before a vote, filled after a vote. The button background stays transparent in all states, including hover, active, and focus; earlier test-build hover settings are ignored. Only the heart is visible in the player; chart vote counts remain available. Use `show_likes="no"` to opt out for an individual embed.
 - Top tracks: `[azura_top_tracks station="mugadavanje" limit="10" period="7d"]`. Use `station="all"` for a combined ranking of enabled stations (station-specific entries remain distinct). Periods: `24h`, `7d`, `30d`, `90d`, `365d`, `all`. Limit 1–50. Optional `show_art`, `show_votes`, `show_filters` (yes/no), and `theme` (light/dark).
