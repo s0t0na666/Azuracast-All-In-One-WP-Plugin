@@ -23,8 +23,24 @@ final class AZNS_Admin {
 
     public function enqueue($screen) {
         if (!in_array($screen, $this->screens, true)) return;
-        wp_enqueue_style('azns-admin', AZNS_URL . 'assets/css/admin.css', [], AZNS_VER);
-        wp_enqueue_script('azns-admin', AZNS_URL . 'assets/js/admin.js', [], AZNS_VER, true);
+        self::enqueue_assets();
+    }
+
+    public static function enqueue_assets() {
+        $css_version = AZNS_VER . (defined('AZNS_DIR') ? '-' . filemtime(AZNS_DIR . 'assets/css/admin.css') : '');
+        $js_version = AZNS_VER . (defined('AZNS_DIR') ? '-' . filemtime(AZNS_DIR . 'assets/js/admin.js') : '');
+        wp_enqueue_style('azns-admin', AZNS_URL . 'assets/css/admin.css', [], $css_version);
+        wp_enqueue_script('azns-admin', AZNS_URL . 'assets/js/admin.js', [], $js_version, true);
+    }
+
+    public static function navigation($current) {
+        $pages = ['azns'=>['Stations','dashicons-admin-site-alt3'], 'azns-likes'=>['Likes & Charts','dashicons-heart'], 'azns-vote-log'=>['Vote Log','dashicons-chart-bar'], 'azns-shortcodes'=>['Shortcodes','dashicons-shortcode'], 'azns-logs'=>['Diagnostics','dashicons-clipboard']];
+        echo '<nav class="azns-admin-nav" aria-label="AzuraCast Suite">';
+        foreach ($pages as $slug => [$label,$icon]) {
+            printf('<a href="%s" %s><span class="dashicons %s" aria-hidden="true"></span>%s</a>', esc_url(admin_url('admin.php?page=' . $slug)), $current === $slug ? 'aria-current="page"' : '', esc_attr($icon), esc_html($label));
+        }
+        echo '</nav>';
+
     }
 
     public function save() {
@@ -130,6 +146,7 @@ final class AZNS_Admin {
                 <div><h1>AzuraCast Suite: Stations</h1><p>Manage the stations available to your shortcodes and blocks.</p></div>
                 <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=azns-shortcodes')); ?>">View shortcodes</a>
             </div>
+            <?php self::navigation('azns'); ?>
             <?php if (isset($_GET['saved'])) : ?><div class="notice notice-success"><p>Settings saved.</p></div><?php endif; ?>
             <?php if (isset($_GET['error']) && $_GET['error'] === 'no_stations') : ?><div class="notice notice-error"><p>No valid station was saved. Add at least one station with a valid HTTP or HTTPS server URL.</p></div><?php endif; ?>
             <?php if ($invalid_shortcode_count > 0) : ?><div class="notice notice-warning"><p><?php echo esc_html($invalid_shortcode_count . ' station row(s) were skipped because the shortcode was empty or invalid.'); ?></p></div><?php endif; ?>
@@ -227,6 +244,7 @@ final class AZNS_Admin {
                 <div><h1>AzuraCast Suite: Shortcodes</h1><p>Copy a shortcode into a page, post or supported page builder.</p></div>
                 <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=azns')); ?>">Manage stations</a>
             </div>
+            <?php self::navigation('azns-shortcodes'); ?>
             <div class="azns-admin-panel azns-admin-default">
                 <label for="azns-shortcode-station">Station for shortcode examples</label>
                 <select id="azns-shortcode-station">
@@ -318,6 +336,7 @@ final class AZNS_Admin {
             <div class="azns-admin-heading">
                 <div><h1>AzuraCast Suite: Logs &amp; Diagnostics</h1><p>Review recent events and export a report for troubleshooting.</p></div>
             </div>
+            <?php self::navigation('azns-logs'); ?>
             <section class="azns-admin-panel">
                 <h2>Diagnostics report</h2>
                 <p>Download a sanitized JSON report with plugin settings metadata and recent events.</p>

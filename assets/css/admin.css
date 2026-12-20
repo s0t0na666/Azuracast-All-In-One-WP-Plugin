@@ -199,3 +199,76 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Suite-wide navigation and consistently scoped controls. */
+.azns-admin { --azns-admin-accent:#16734a; --azns-admin-border:#dce3e7; --azns-admin-muted:#586574; max-width:1240px; color:#1d2939; }
+.azns-admin-heading { background:#142c27; color:#fff; border-radius:12px; padding:24px 26px; margin:20px 0 0; }
+.azns-admin-heading h1 { color:#fff; font-size:26px; font-weight:650; line-height:1.25; }
+.azns-admin-heading p { color:#c9ddd5; font-size:14px; }
+.azns-admin-heading .button { background:#ecf7f1; color:#174b37; border-color:#ecf7f1; }
+.azns-admin-nav { display:flex; flex-wrap:wrap; gap:6px; padding:8px; margin:12px 0 22px; background:#fff; border:1px solid var(--azns-admin-border); border-radius:10px; }
+.azns-admin-nav a { display:flex; align-items:center; gap:8px; color:#465664; text-decoration:none; padding:11px 14px; border-radius:7px; font-weight:600; }
+.azns-admin-nav a:hover { background:#f1f5f4; color:#174b37; }
+.azns-admin-nav a[aria-current="page"] { background:#e0f2e8; color:#12633e; }
+.azns-admin-nav .dashicons { font-size:18px; width:18px; height:18px; }
+.azns-admin-panel { border-radius:12px; border-color:var(--azns-admin-border); padding:22px; box-shadow:0 2px 5px rgba(16,24,40,.035); }
+.azns-admin-panel h2 { display:flex; align-items:center; gap:8px; color:#1d2939; font-size:17px; font-weight:650; margin:0 0 16px; }
+.azns-admin-panel h2 .dashicons { color:var(--azns-admin-accent); }
+.azns-admin-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:16px; align-items:stretch; }
+.azns-admin-grid > .azns-admin-panel { margin:0; min-width:0; }
+.azns-admin-grid > .azns-admin-wide { grid-column:1/-1; }
+.azns-admin-panel .azns-admin-grid { margin-bottom:0; }
+.azns-admin .button-primary { background:var(--azns-admin-accent); border-color:var(--azns-admin-accent); color:white; }
+.azns-admin .button-primary:hover { background:#105b3b; border-color:#105b3b; }
+.azns-admin .button { border-radius:7px; font-weight:600; padding:2px 13px; }
+.azns-admin .description { color:var(--azns-admin-muted); line-height:1.55; }
+.azns-admin-choice,.azns-admin-toggle { display:flex; align-items:flex-start; gap:12px; padding:14px; background:#f8faf9; border:1px solid var(--azns-admin-border); border-radius:8px; cursor:pointer; }
+.azns-admin-choice input,.azns-admin-toggle input { margin:3px 0 0; flex-shrink:0; }
+.azns-admin-choice:has(input:checked),.azns-admin-toggle:has(input:checked) { background:#edf8f2; border-color:#83ba9d; }
+.azns-admin-choice span,.azns-admin-toggle span { min-width:0; }
+.azns-admin-choice strong,.azns-admin-toggle strong { display:block; font-size:14px; }
+.azns-admin-choice small,.azns-admin-toggle small { display:block; margin-top:3px; color:var(--azns-admin-muted); overflow-wrap:anywhere; }
+.azns-admin-station-list { display:grid; gap:8px; margin-top:18px; }
+.azns-admin-station-list legend { font-weight:600; padding:0 0 8px; }
+.azns-admin-heart-preview { display:flex; align-items:center; position:relative; gap:14px; background:#182824; border-radius:10px; padding:18px; min-height:66px; margin-bottom:18px; }
+.azns-admin-preview-art { background:#41685a; border-radius:6px; width:56px; height:56px; flex-shrink:0; }
+.azns-admin-preview-bars { display:grid; gap:12px; flex:1; }
+.azns-admin-preview-bars span { height:6px; border-radius:4px; background:#566d61; width:75%; }
+.azns-admin-preview-bars span+span { background:linear-gradient(90deg,#5cb98a 55%,#40544c 55%); width:100%; }
+#azns-heart-preview { font-size:24px; line-height:1; align-self:flex-start; color:var(--azns-preview-color,#e54870); }
+.azns-admin-fields input[type=color] { display:block; margin-top:7px; height:38px; width:70px; padding:3px; cursor:pointer; }
+.azns-admin-save { padding:0 0 20px; }
+.azns-admin-rules { list-style:disc; padding-left:18px; line-height:1.65; }
+.azns-admin-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+.azns-admin-filter { display:flex; align-items:end; gap:12px; flex-wrap:wrap; padding:14px; background:#f5f7f7; border:1px solid var(--azns-admin-border); border-radius:8px; }
+.azns-admin-filter label,.azns-admin-reset-form label { display:grid; gap:5px; font-weight:600; min-width:0; }
+.azns-admin-filter select,.azns-admin-filter input { max-width:100%; min-height:34px; }
+.azns-admin-table-scroll { overflow-x:auto; }
+.azns-admin-table { border-color:var(--azns-admin-border); border-radius:8px; border-collapse:separate; border-spacing:0; overflow:hidden; }
+.azns-admin-table thead th { background:#edf3f1; font-weight:600; white-space:nowrap; padding:12px 10px; }
+.azns-admin-table td { padding:12px 10px; vertical-align:top; }
+.azns-admin-table th a { color:#34564a; }
+.azns-admin-table tbody tr:hover { background:#f5faf7; }
+.azns-admin-pagination { display:flex; gap:8px; justify-content:flex-end; margin-bottom:0; }
+.azns-admin-danger { border-color:#efc5c5; }
+.azns-admin-danger h2,.azns-admin-danger h2 .dashicons { color:#a32626; }
+.azns-admin-reset-card { padding:16px; border:1px solid #e6c4c4; border-radius:8px; background:#fffafa; }
+.azns-admin-reset-card summary,.azns-admin-track-reset summary { color:#a32626; }
+.azns-admin-track-reset[open] { min-width:210px; }
+.azns-admin-reset-form { display:grid; gap:10px; padding-top:12px; }
+.azns-admin-reset-form p { margin:0; font-weight:400; }
+.azns-admin-reset-form input[type=text],.azns-admin-reset-form select { width:100%; max-width:100%; }
+.azns-admin .azns-admin-danger-button { border-color:#b32d2e; color:#a32626; background:#fff; justify-self:start; }
+.azns-admin .azns-admin-danger-button:hover { background:#b32d2e; color:#fff; border-color:#b32d2e; }
+.azns-admin a:focus-visible,.azns-admin summary:focus-visible { outline:2px solid #2271b1; outline-offset:3px; }
+
+@media (max-width:782px) {
+    .azns-admin-heading { padding:17px; }
+    .azns-admin-heading h1 { font-size:22px; }
+    .azns-admin-grid { grid-template-columns:minmax(0,1fr); gap:12px; }
+    .azns-admin-panel { padding:15px; }
+    .azns-admin-nav { gap:3px; }
+    .azns-admin-nav a { padding:9px 10px; }
+    .azns-admin-filter { align-items:stretch; }
+    .azns-admin-filter label { flex:1 1 100%; }
+}

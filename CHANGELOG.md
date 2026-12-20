@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0 — Track Likes & Charts
+
+- Apply one saved color to outline and filled hearts on all enabled stations, retaining the live admin preview. Suppress theme/builder button background fills, gradients, shadows and pseudo layers across hover, active, focus and disabled states. Ignore obsolete test-build hover colors.
+- Rework the admin with shared navigation, cards, responsive filters, color preview and inline reset confirmation forms. Test the actual authenticated admin HTTP requests in CI, including invalid nonce and missing confirmation.
+
+- Opt-in heart-only player voting with adjustable position and color; vote counts remain in charts. Overlay preserves original player width; heart reduced by 10%.
+- Optional browser compatibility mode for hosting connectivity failures; server verification remains the default.
+- Per-station vote storage, public date-filtered top-track shortcode, and server-side validation.
+- One vote per IP and track per rolling 24 hours; history preserved, admin vote log and sortable rankings.
+- Compact player wrapper vertical spacing; preserve the iframe and heart size.
+- Administrator-only per-track, per-station and global vote reset with scoped nonce, typed confirmation and transactional deletion; shared parent locks prevent reset/vote races.
+- Real database rollback and concurrent vote/reset regression tests.
+- Preserve the official iframe and existing direct API reads and per-station live feed.
+- Tested PHP 8.1–8.6, WordPress 7.2, multiple MySQL/MariaDB configurations, real admin HTTP forms and Chromium interaction states.
+
 ## 1.6.1 — Upcoming Show labels
 
 - Display Upcoming Show for future entries by default, with an optional label per station.

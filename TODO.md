@@ -73,6 +73,40 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 
 - [x] Use Upcoming Show for future entries by default and allow a per-station override.
 
+## 1.7.0 — Track Likes & Charts
+
+### Implemented and verified in CI
+
+- [x] Compact player wrapper vertical spacing, preserving iframe dimensions, original playback controls and 22.5px heart overlay.
+- [x] Administrator reset by track, station shortcode, or all stations; explicit typed confirmation, nonce, capability checks and direct admin POST forms.
+- [x] Real database and HTTP tests for vote persistence, unlike/re-like, same-IP duplicate prevention, 24-hour expiry, historical charts, schema migration, scoped reset, rollbacks and concurrent requests.
+- [x] Preserve selected heart color across multiple stations and both heart states; retain individual station themes.
+- [x] Shared admin navigation, responsive panels, color preview, sortable vote log and reset controls.
+- [x] PHP 8.1–8.6, WordPress 7.2 integration with MariaDB 10.6/MySQL 5.7, 8.0, 8.4, JavaScript regression tests, Plugin Check and clean ZIP.
+- [x] Maintainer reports the updated appearance and functionality look OK in staging.
+
+- [x] Single color for outline/filled heart, replacing the previous optional hover-color setting at maintainer request. Button background remains transparent, including theme-generated hover/active/focus styling; CI and maintainer staging feedback confirmed.
+
+### Release approval and follow-up
+
+- [x] Maintainer confirmed the final test build functions as expected and explicitly approved the GitHub production release v1.7.0.
+- [ ] Follow-up: repeat a clean 1.6.1-to-1.7.0 upgrade on representative real hosting plans, verify mobile/desktop and builder variations, without resetting live votes.
+- [ ] Follow-up: review remaining Plugin Check warnings (prepared SQL identifiers and direct database access), chart/log queries at larger vote volumes and managed/shared hosting cache, proxy, REST and upstream DNS behavior.
+- [x] Release documentation and changelog prepared; feature CI and installable ZIP checks passed, and maintainer approval received. Final release workflow verifies the tagged ZIP.
+
+Older unchecked items above remain a separate backlog, particularly native builder integrations, temporary network recovery and log-file access verification; they are not automatically part of the 1.7.0 release scope.
+
+## 1.8.0 — approved feature backlog (after 1.7.0)
+
+- [ ] Export votes and top-track rankings to CSV (filters, administrator capability/nonce, safe spreadsheet escaping and no raw IP data).
+- [ ] Dashboard with vote analytics per station and selectable time period.
+- [ ] Automatically clean expired IP voting windows without deleting historical votes, with bounded batch cleanup appropriate for shared hosting.
+- [ ] Native Elementor, Divi 5 and Beaver Builder elements with reusable station/component controls.
+- [ ] Opt-in sticky mini-player, with responsive controls and playback lifecycle testing.
+- [ ] Gutenberg Top Tracks block exposing station, period, limit, artwork, vote counts and filter settings.
+
+These six proposals were approved by the maintainer for the next version. Keep them separate from the 1.7.0 release.
+
 ## Architecture and operational notes
 
 - AzuraCast remains the source of truth for playback, queue, history, podcasts and schedule data.

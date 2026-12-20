@@ -72,6 +72,12 @@
         });
     }
 
+    const heartColor = document.getElementById('azns-heart-color');
+    const heartPreview = document.getElementById('azns-heart-preview');
+    if (heartColor && heartPreview) {
+        heartColor.addEventListener('input', () => heartPreview.style.setProperty('--azns-preview-color', heartColor.value));
+    }
+
     const station = document.getElementById('azns-shortcode-station');
     const status = document.getElementById('azns-copy-status');
     if (!station || !status) return;

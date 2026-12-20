@@ -66,11 +66,20 @@ function render_admin($callback) {
 require_once __DIR__ . '/../includes/class-azns-stations.php';
 require_once __DIR__ . '/../includes/class-azns-shortcodes.php';
 require_once __DIR__ . '/../includes/class-azns-admin.php';
+require_once __DIR__ . '/../includes/class-azns-likes.php';
 
 $stations = new AZNS_Stations();
 new AZNS_Shortcodes($stations, null);
 $admin = new AZNS_Admin($stations);
 $admin->menu();
+$likes_admin = new AZNS_Likes($stations,null);
+$likes_admin->menu();
+foreach (['azuracast_page_azns-likes','azuracast_page_azns-vote-log'] as $screen) {
+    $assets = [];
+    $likes_admin->enqueue($screen);
+    ensure(count($assets) === 2, 'Likes and Vote Log must load shared admin CSS and JS.');
+}
+$assets = [];
 $admin->enqueue('dashboard');
 ensure($assets === [], 'Plugin assets appeared on an unrelated admin screen.');
 foreach (['toplevel_page_azns', 'azuracast_page_azns-shortcodes', 'azuracast_page_azns-logs'] as $screen) {
@@ -85,7 +94,7 @@ $logs = render_admin([$admin, 'logs']);
 ensure(str_contains($cards, 'name="name[0]" value=""'), 'An empty saved display name was replaced with its shortcode.');
 ensure(str_contains($cards, 'name="css[1]"'), 'Station CSS field no longer submits its original key.');
 ensure(str_contains($cards, 'value="second" selected'), 'The saved default station was not selected.');
-ensure(substr_count($catalog, 'data-copy-shortcode') === 9, 'The catalog must offer nine copy buttons.');
+ensure(substr_count($catalog, 'data-copy-shortcode') === 10, 'The catalog must offer ten copy buttons.');
 foreach ($registered as $tag) ensure(str_contains($catalog, '[' . $tag . ']'), 'Registered shortcode missing from catalog: ' . $tag);
 ensure(str_contains($logs, 'name="confirm_clear" value="1" required'), 'Clearing logs must require explicit confirmation.');
 ensure(str_contains($logs, 'Sample &lt;entry&gt;'), 'Log text must be escaped.');

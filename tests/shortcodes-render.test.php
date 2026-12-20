@@ -72,6 +72,7 @@ final class AZNS_Test_Shortcode_Stations {
 
     public function get($identifier = '') {
         if ($identifier === '' || $identifier === 'test_station') return $this->station;
+        if ($identifier === 'other_station') return array_replace($this->station, ['shortcode'=>'other_station','theme'=>'light','css'=>'.azns-heart {color:red !important}']);
         return null;
     }
 }
@@ -170,3 +171,34 @@ $missing = $shortcodes->render(['station' => 'unknown_station'], '', 'azura_next
 azns_shortcode_assert($missing === '', 'A shortcode with an unknown station must not render frontend error details.');
 
 echo "Shortcode rendering and accessibility tests passed.\n";
+
+// Production loads the likes module even when the feature is disabled.
+function get_option($name, $default = false) { return $GLOBALS['likes_options'][$name] ?? $default; }
+function sanitize_title($value) { return strtolower(trim($value)); }
+function sanitize_hex_color($value) { return preg_match('/^#[a-f0-9]{6}$/i', $value) ? $value : null; }
+require_once __DIR__ . '/../includes/class-azns-likes.php';
+$GLOBALS['likes_options'] = [];
+azns_shortcode_assert(!str_contains($shortcodes->render([], '', 'azura_player'), 'azns-like-button'), 'Upgrade must not enable voting by default.');
+$GLOBALS['likes_options'][AZNS_Likes::OPT] = ['enabled'=>1,'stations'=>['test_station','other_station'],'color'=>'#12a7cc'];
+$GLOBALS['likes_options'][AZNS_Likes::OPT]['hover_color'] = '#8f2447';
+azns_shortcode_assert(AZNS_Likes::settings()['color'] === '#12a7cc' && !array_key_exists('hover_color', AZNS_Likes::settings()), 'Existing hover settings must be ignored while preserving the selected normal color.');
+$player_likes = $shortcodes->render([], '', 'azura_player');
+$other_player = $shortcodes->render(['station'=>'other_station'], '', 'azura_player');
+foreach ([$player_likes,$other_player] as $rendered) azns_shortcode_assert(str_contains($rendered,'class="azns-heart" aria-hidden="true" style="color:#12a7cc !important;background:transparent !important;box-shadow:none !important"'), 'Saved heart color must apply to every individual player, including station custom CSS.');
+
+foreach ([$player_likes,$other_player] as $rendered) azns_shortcode_assert(str_contains($rendered, 'class="azns-like-button" style="background:transparent !important;box-shadow:none !important;') && !str_contains($rendered,'#8f2447'), 'Legacy hover color may not paint either player background.');
+
+azns_shortcode_assert(str_contains($player_likes, 'azns-player-likes azns-dark azns-like-top') && str_contains($player_likes, 'azns-like-button') && str_contains($player_likes, '<iframe'), 'Enabled player embeds integrate the controls within their wrapper.');
+azns_shortcode_assert(!str_contains($shortcodes->render(['show_likes'=>'no'], '', 'azura_player'), 'azns-like-button'), 'Individual embeds can opt out.');
+$chart = $shortcodes->render(['station'=>'all','limit'=>5,'period'=>'30d'], '', 'azura_top_tracks');
+azns_shortcode_assert(str_contains($chart, 'data-type="charts" data-limit="5"') && str_contains($chart, 'value="30d" selected'), 'Top track shortcode supports filters and a custom limit.');
+
+azns_shortcode_assert(!str_contains($player_likes, 'azns-like-track') && !str_contains($player_likes, 'azns-like-count'), 'Only the heart is visible in the player control slot.');
+preg_match('~<iframe[^>]*></iframe>~', $player, $plain_iframe);
+preg_match('~<iframe[^>]*></iframe>~', $player_likes, $likes_iframe);
+azns_shortcode_assert(!empty($plain_iframe[0]) && $plain_iframe[0] === $likes_iframe[0], 'Enabling likes must preserve the original iframe markup, width and height.');
+
+// Optional temporary fixture for real-browser regression testing in CI.
+if ($fixture = getenv('AZNS_HOVER_FIXTURE')) {
+    file_put_contents($fixture, $player_likes . $other_player);
+}

@@ -2,6 +2,7 @@
 .azns *{box-sizing:border-box}
 .azns-light{--bg:#f7faf8;--panel:#fff;--fg:#17231c;--muted:#59675e;--accent:#168c4c}
 .azns-player-embed,.azns-history-embed,.azns-podcasts-embed,.azns-schedule-embed{display:block;padding:0!important;border:0!important;background:transparent!important;overflow:hidden;border-radius:0!important;max-width:100%}
+.azns.azns-player-embed{margin-block:var(--azns-player-spacing,4px)}
 .azns-player-embed iframe,.azns-history-embed iframe,.azns-podcasts-embed iframe,.azns-schedule-embed iframe{display:block;width:100%;max-width:100%;vertical-align:middle}
 .azns-track-meta{display:flex;flex-direction:column;gap:4px;min-width:0}
 .azns-art{width:72px;height:72px;object-fit:cover;border-radius:8px}
@@ -21,3 +22,28 @@
 .azns-upcoming-label{display:block;color:var(--accent);font-size:.78em;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .azns-upcoming-title{display:block;margin-top:5px}
 .azns-upcoming-time{display:block;margin-top:8px;color:var(--muted);font-size:.9em}
+
+/* Preserve the official iframe's original full width. Only the heart is overlaid. */
+.azns.azns-player-likes{position:relative;display:block;isolation:isolate}
+.azns-player-likes>.azns-like-slot{position:absolute;top:var(--azns-like-top,8px);right:var(--azns-like-right,8px);z-index:2;display:flex;align-items:center;justify-content:center;padding:0;pointer-events:none}
+.azns-like-bottom>.azns-like-slot{top:auto;bottom:var(--azns-like-bottom,34px)}
+.azns-like-button{display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--muted);color:var(--fg);border-radius:9px;width:38px;height:38px;padding:4px;cursor:pointer;font:inherit;pointer-events:auto}
+.azns-like-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.azns-like-button:disabled{opacity:.6;cursor:default}
+.azns-like-button .azns-heart{color:var(--azns-heart,#e54870)}
+.azns-heart{font-size:22.5px;line-height:1}
+/* Override theme/builder button fills, gradients, shadows and decorative pseudo layers.
+   The inline background on each button also protects against high-specificity theme rules. */
+.azns.azns-player-likes>.azns-like-slot>.azns-like-button{background:transparent !important;box-shadow:none !important;-webkit-tap-highlight-color:transparent}
+.azns.azns-player-likes>.azns-like-slot>.azns-like-button::before,
+.azns.azns-player-likes>.azns-like-slot>.azns-like-button::after{content:none !important;display:none !important;background:transparent !important;box-shadow:none !important}
+.azns.azns-player-likes>.azns-like-slot>.azns-like-button:focus-visible{outline:2px solid var(--accent) !important;outline-offset:2px}
+.azns-chart-list{padding-left:1.5em}
+.azns-chart-list li{padding:8px 0;border-bottom:1px solid var(--panel)}
+.azns-chart-row{display:flex;gap:10px;align-items:center}
+.azns-chart-row .azns-art{width:42px;height:42px}
+.azns-chart-row .azns-track-meta{flex:1;overflow-wrap:anywhere}
+.azns-chart-votes{white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
+.azns-chart-period{max-width:100%;background:var(--panel);color:var(--fg)}
+
+.azns-like-feedback{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;margin:0!important;padding:0!important}
