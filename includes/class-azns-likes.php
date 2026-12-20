@@ -705,22 +705,16 @@ final class AZNS_Likes {
             $args[] = gmdate('Y-m-d H:i:s', $range[1]);
         }
         $args[] = $limit;
-        // All SQL fragments are fixed, never supplied by the REST client.
+        // Each grouping uses its own fixed prepared SQL statement.
         if ($group === 'artist') {
             $where .= " AND TRIM(t.artist)<>''";
-            $select = "SHA2(LOWER(TRIM(t.artist)),256) AS track_key,'' AS station,'' AS artist,MIN(t.artist) AS title,'' AS art_url";
-            $group_by = 'SHA2(LOWER(TRIM(t.artist)),256)';
+            $rows = $wpdb->get_results($wpdb->prepare("SELECT SHA2(LOWER(TRIM(t.artist)),256) AS track_key,'' AS station,'' AS artist,MIN(t.artist) AS title,'' AS art_url,COUNT(*) AS votes FROM %i t INNER JOIN %i v ON t.track_key=v.track_key WHERE $where GROUP BY SHA2(LOWER(TRIM(t.artist)),256) ORDER BY votes DESC,track_key ASC LIMIT %d", $args), ARRAY_A);
         } elseif ($group === 'combined') {
-            // A track may have different AzuraCast IDs on separate servers. Only
-            // merge exact normalized artist/title; unknown metadata stays separate.
-            $group_by = "CASE WHEN TRIM(t.title)='' OR TRIM(t.artist)='' THEN t.track_key ELSE SHA2(CONCAT(LOWER(TRIM(t.artist)),CHAR(31),LOWER(TRIM(t.title))),256) END";
-            $select = "$group_by AS track_key,'' AS station,MIN(t.artist) AS artist,MIN(t.title) AS title,MIN(t.art_url) AS art_url";
+            // Group only known matching normalized artist/title. Unknown metadata stays separate.
+            $rows = $wpdb->get_results($wpdb->prepare("SELECT CASE WHEN TRIM(t.title)='' OR TRIM(t.artist)='' THEN t.track_key ELSE SHA2(CONCAT(LOWER(TRIM(t.artist)),CHAR(31),LOWER(TRIM(t.title))),256) END AS track_key,'' AS station,MIN(t.artist) AS artist,MIN(t.title) AS title,MIN(t.art_url) AS art_url,COUNT(*) AS votes FROM %i t INNER JOIN %i v ON t.track_key=v.track_key WHERE $where GROUP BY CASE WHEN TRIM(t.title)='' OR TRIM(t.artist)='' THEN t.track_key ELSE SHA2(CONCAT(LOWER(TRIM(t.artist)),CHAR(31),LOWER(TRIM(t.title))),256) END ORDER BY votes DESC,track_key ASC LIMIT %d", $args), ARRAY_A);
         } else {
-            $select = 't.track_key,t.station,t.artist,t.title,t.art_url';
-            $group_by = 't.track_key,t.station,t.artist,t.title,t.art_url';
+            $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,t.art_url,COUNT(*) AS votes FROM %i t INNER JOIN %i v ON t.track_key=v.track_key WHERE $where GROUP BY t.track_key,t.station,t.artist,t.title,t.art_url ORDER BY votes DESC,t.track_key ASC LIMIT %d", $args), ARRAY_A);
         }
-        // Escape the ORDER BY alias from the source column for predictable tie-breaking.
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT $select,COUNT(*) AS votes FROM %i t INNER JOIN %i v ON t.track_key=v.track_key WHERE $where GROUP BY $group_by ORDER BY votes DESC,track_key ASC LIMIT %d", $args), ARRAY_A);
         return !$wpdb->last_error && is_array($rows) ? $rows : null;
     }
 
