@@ -6,7 +6,7 @@
 - Add administrator vote analytics with period and station filters, totals, trends and Top 10.
 - Migrate to schema 3; use a bounded hourly WP-Cron job to remove expired IP windows without deleting historical votes.
 - Add the Top Tracks dynamic Gutenberg block with chart options.
-- Add optional native sticky mini player with a station dropdown, spinning album artwork, gradient progress, heart, volume and scoped play/pause icons. Always preserve the original iframe layout; native playback is opt-in from the dock and stops when returning to the public player.
+- Add optional native sticky mini player with a station dropdown, spinning album artwork, gradient progress, heart, volume and scoped play/pause icons. Sticky defaults to an inline public-style native player sharing one audio element with the dock, preserving playback while scrolling. The official iframe remains selectable.
 - Prototype native Elementor, Beaver Builder and Divi 5 modules using one allowlisted station/component renderer; editor preview is static. Real builder and hosting tests remain pending.
 
 ## 1.7.0 — Track Likes & Charts

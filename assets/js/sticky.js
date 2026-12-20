@@ -29,7 +29,7 @@
         if (!p.docked) return;
         p.docked = false;
         // Returning to the public player stops native audio before restoring the iframe.
-        p.stop();
+        if (!p.native) p.stop();
         p.panel.hidden = true;
         p.panel.classList.remove('azns-sticky-docked');
         p.anchor.append(p.panel);
@@ -61,7 +61,7 @@
         const candidates = [...players.values()].filter(p => {
             const rect = p.target.getBoundingClientRect();
             if (rect.bottom > 0 && rect.top < innerHeight && rect.width > 0) p.dismissed = false;
-            return rect.width > 0 && rect.height > 0 && rect.bottom <= 0 && !p.dismissed;
+            return p.canDock && rect.width > 0 && rect.height > 0 && rect.bottom <= 0 && !p.dismissed;
         });
         const selected = active?.wanted ? (candidates.includes(active) ? active : null) :
             (candidates.includes(active) ? active : candidates.at(-1));
@@ -73,25 +73,38 @@
         const embed = target?.querySelector('iframe');
         const panel = anchor.querySelector('.azns-sticky-panel');
         const audio = anchor.querySelector('audio');
-        if (!embed || !panel || !audio || !Array.isArray(config.stations) || !config.stations.length) return;
+        const native = config.native === true && target?.classList.contains('azns-native-player');
+        if ((!embed && !native) || !panel || !audio || !Array.isArray(config.stations) || !config.stations.length) return;
         const find = selector => panel.querySelector(selector);
         const select = find('select'), play = find('.azns-sticky-play'), dismiss = find('.azns-sticky-dismiss');
         const like = find('.azns-sticky-like'), volume = find('input[type=range]');
         const image = find('img'), title = find('.azns-sticky-title'), artist = find('.azns-sticky-artist');
         const clock = find('.azns-sticky-time'), progress = find('.azns-sticky-progress'), bar = progress.firstElementChild;
         const status = find('.azns-sticky-status');
+        const publicFind = selector => native ? target.querySelector(selector) : null;
+        const publicPlay = publicFind('.azns-native-play'), publicVolume = publicFind('input[type=range]');
+        const publicLike = publicFind('.azns-native-like'), publicTitle = publicFind('.azns-native-title'), publicArtist = publicFind('.azns-native-artist');
+        const publicImages = native ? [...target.querySelectorAll('img')] : [];
+        const publicProgress = publicFind('.azns-native-progress'), publicStatus = publicFind('.azns-native-status');
+        const likes = [like, publicLike].filter(Boolean);
         let unsubscribe, station, url = '', duration = 0, elapsed = 0, updated = 0, generation = 0;
         let embedSource = null;
         let error = '', feedStatus = '', waiting = false, playing = false, pendingResume = false;
         const lifecycle = new AbortController();
         const on = (element,event,handler) => element.addEventListener(event,handler,{signal:lifecycle.signal});
-        const p = {anchor,target,panel,dismiss,docked:false,dismissed:false,wanted:false,stop,destroy};
+        const p = {anchor,target,panel,dismiss,native,canDock:config.dock !== false,docked:false,dismissed:false,wanted:false,stop,destroy};
         const renderState = () => {
             panel.classList.toggle('azns-sticky-playing', playing);
             play.setAttribute('aria-label', p.wanted ? 'Pause radio' : 'Play radio');
             panel.classList.toggle('azns-sticky-wanted', p.wanted);
             play.disabled = !url && !p.wanted;
             status.textContent = error || (waiting ? 'Connecting…' : feedStatus);
+            if (native) {
+                target.classList.toggle('azns-native-wanted',p.wanted);
+                publicPlay.setAttribute('aria-label',p.wanted ? 'Pause radio' : 'Play radio');
+                publicPlay.disabled = play.disabled;
+                publicStatus.textContent = status.textContent;
+            }
         };
         function tick() {
             const seconds = duration > 0 ? Math.min(duration, elapsed + Math.max(0,(Date.now()-updated)/1000)) : 0;
@@ -99,6 +112,12 @@
             bar.style.width = percent + '%';
             progress.setAttribute('aria-valuenow', String(Math.round(percent)));
             clock.textContent = duration > 0 ? time(seconds) + ' / ' + time(duration) : (url ? 'LIVE' : '— / —');
+            if (native) {
+                publicProgress.firstElementChild.style.width = percent + '%';
+                publicProgress.setAttribute('aria-valuenow',String(Math.round(percent)));
+                publicFind('.azns-native-elapsed').textContent = duration > 0 ? time(seconds) : (url ? 'LIVE' : '—');
+                publicFind('.azns-native-duration').textContent = duration > 0 ? time(duration) : '—';
+            }
         }
         function restoreEmbed() {
             if (embedSource === null) return;
@@ -106,7 +125,7 @@
             embedSource = null;
         }
         function suspendEmbed() {
-            if (embedSource !== null) return;
+            if (!embed || embedSource !== null) return;
             const src = embed.getAttribute('src');
             if (!src) return;
             embedSource = src;
@@ -140,26 +159,37 @@
         on(audio,'error', () => {
             if (p.wanted && audio.error) { stop(); error = 'Stream unavailable. Try again.'; renderState(); }
         });
-        on(play,'click', () => p.wanted ? stop() : startAudio());
-        on(volume,'input', () => {
-            audio.volume = Number(volume.value);
-            volume.style.setProperty('--azns-volume', (audio.volume * 100) + '%');
+        [play,publicPlay].filter(Boolean).forEach(button => on(button,'click', () => p.wanted ? stop() : startAudio()));
+        const sliders = [volume,publicVolume].filter(Boolean);
+        sliders.forEach(slider => on(slider,'input', () => {
+            audio.volume = Number(slider.value);
+            sliders.forEach(control => { control.value = String(audio.volume); control.style.setProperty('--azns-volume', (audio.volume * 100) + '%'); });
+        }));
+        const images = [image,...publicImages];
+        images.forEach(img => {
+            on(img,'error', () => { img.hidden = true; });
+            on(img,'load', () => { img.hidden = false; });
         });
-        on(image,'error', () => { image.hidden = true; });
-        on(image,'load', () => { image.hidden = false; });
         function switchStation(slug) {
             const next = config.stations.find(item => item.shortcode === slug);
             if (!next) return;
             const resume = p.wanted;
-            stop(!resume); unsubscribe?.(); like._aznsClose?.();
+            stop(!resume); unsubscribe?.(); likes.forEach(view => view._aznsClose?.());
             station = next; url = ''; error = ''; feedStatus = 'Loading station…';
-            title.textContent = 'Loading track…'; artist.textContent = ''; image.hidden = true;
-            image.removeAttribute('src'); duration = 0; elapsed = 0; updated = Date.now(); tick();
+            title.textContent = 'Loading track…'; artist.textContent = '';
+            if (native) { publicTitle.textContent = title.textContent; publicArtist.textContent = ''; }
+            images.forEach(img => { img.hidden = true; img.removeAttribute('src'); }); duration = 0; elapsed = 0; updated = Date.now(); tick();
             panel.classList.toggle('azns-light', next.theme === 'light');
             panel.classList.toggle('azns-dark', next.theme !== 'light');
-            like.hidden = !next.likes; like.querySelector('button').disabled = true;
-            like.querySelector('.azns-heart').textContent = '♡';
-            if (next.likes) api.mountLikes(like,next);
+            if (native) {
+                target.classList.toggle('azns-light',next.theme === 'light');
+                target.classList.toggle('azns-dark',next.theme !== 'light');
+            }
+            likes.forEach(view => {
+                view.hidden = !next.likes; view.querySelector('button').disabled = true;
+                view.querySelector('.azns-heart').textContent = '♡';
+                if (next.likes) api.mountLikes(view,next);
+            });
             pendingResume = resume;
             if (resume) { p.wanted = true; waiting = true; }
             unsubscribe = api.subscribe(next, {
@@ -171,8 +201,11 @@
                     title.textContent = song?.title || song?.text || 'No track information';
                     artist.textContent = song?.artist || '';
                     const art = validUrl(song?.art);
-                    if (art && image.getAttribute('src') !== art) { image.hidden = true; image.src = art; }
-                    if (!art) { image.hidden = true; image.removeAttribute('src'); }
+                    if (native) { publicTitle.textContent = title.textContent; publicArtist.textContent = artist.textContent; }
+                    images.forEach(img => {
+                        if (art && img.getAttribute('src') !== art) { img.hidden = true; img.src = art; }
+                        if (!art) { img.hidden = true; img.removeAttribute('src'); }
+                    });
                     duration = finiteTime(row?.duration);
                     elapsed = finiteTime(row?.elapsed);
                     updated = Date.now();
@@ -187,7 +220,7 @@
         on(select,'change', () => switchStation(select.value));
         on(dismiss,'click', () => { p.dismissed = true; stop(); undock(p); schedule(); });
         function destroy() {
-            stop(); station = null; unsubscribe?.(); like._aznsClose?.(); lifecycle.abort(); clearInterval(timer); undock(p);
+            stop(); station = null; unsubscribe?.(); likes.forEach(view => view._aznsClose?.()); lifecycle.abort(); clearInterval(timer); undock(p);
             observer?.unobserve(target);
         }
         const timer = setInterval(tick,1000);
