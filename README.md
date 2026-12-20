@@ -4,9 +4,7 @@ WordPress plugin for embedding AzuraCast public pages and displaying radio compo
 
 ## Development status
 
-Current release: [1.7.0](https://github.com/s0t0na666/WP-Azura-shortcode/releases/tag/v1.7.0).
-
-Development branch: 1.8.0 candidate, not a production release.
+Version: [1.8.0](https://github.com/s0t0na666/Azuracast-All-In-One-WP-Plugin/releases/tag/v1.8.0).
 
 The plugin uses AzuraCast public-page embeds for the full Player, History shortcode, Podcasts, and Schedule interfaces. The Gutenberg History block is a native WordPress list sourced from AzuraCast's `song_history` data and applies its own display limit. A compact Upcoming Show component reads AzuraCast's public Schedule endpoint and displays the next returned schedule entry. Standalone Now Playing/Playing Next components consume AzuraCast's own Now Playing data instead of creating or estimating metadata in WordPress.
 
@@ -32,6 +30,7 @@ On cPanel/shared or Managed WordPress, no shell access, Node.js, background work
 - WordPress REST requests, including cookie-bearing GET requests and JSON POST requests, are allowed. Exclude the likes REST routes from any full-page cache/CDN and verify the host preserves their no-store headers.
 - The web server supplies the actual client IP in REMOTE_ADDR; the plugin deliberately does not trust arbitrary forwarded headers. Shared IP addresses share a voting window.
 - Server verification needs working outbound HTTPS/DNS to the configured AzuraCast server; the browser compatibility setting can work when the host blocks that access, but cannot independently authenticate the current track. The listener browser needs direct HTTPS/CORS and WebSocket access for live data.
+- Server-side HTTP requests use WordPress safe URL validation, TLS verification, no redirects, a 12-second timeout and a 4 MiB response limit. Fixed station endpoints briefly cache failures (15 seconds) to reduce load during outages. Private/LAN stations and nonstandard ports may require narrowly scoped WordPress HTTP API allowlisting by the administrator; never disable URL validation globally. Browser compatibility remains available for hosts that cannot resolve or reach the station.
 - The diagnostics directory is writable and inaccessible over HTTP; on Nginx configure a deny rule or use AZNS_LOG_DIR outside the document root.
 - Validate the exact PHP/WordPress/database versions, host caching, REST/WAF policy and upstream connectivity on the actual plan before deploying. Older EOL database versions are not recommended.
 

@@ -17,9 +17,9 @@ Public AzuraCast pages are embedded for the player, playback history, podcasts a
 
 Stations are configured in the plugin settings and stored in the `azns_settings` WordPress option. The plugin does not require a station to be hardcoded into the source.
 
-== 1.8.0 development candidate ==
+== 1.8.0 ==
 
-Admin CSV exports and Vote Analytics, bounded hourly cleanup of expired IP voting windows (historical likes retained), Top Tracks Gutenberg block and opt-in sticky player. Enable seamless native sticky playback in Stations or [azura_player sticky="yes"]. The public-style inline player shares one audio element with the rotating-record mini player. Use player="iframe" to retain the official embed or sticky="no" to disable the dock. Sticky playback does not persist across full page navigation. CSV is limited to 5,000 filtered rows and excludes voter/IP identifiers. Experimental native Elementor, Beaver Builder and Divi 5 controls are available in this candidate; real-builder testing is pending.
+Admin CSV exports and Vote Analytics, bounded hourly cleanup of expired IP voting windows (historical likes retained), Top Tracks Gutenberg block and opt-in sticky player. Enable seamless native sticky playback in Stations or [azura_player sticky="yes"]. The public-style inline player shares one audio element with the rotating-record mini player. Use player="iframe" to retain the official embed or sticky="no" to disable the dock. Sticky playback does not persist across full page navigation. CSV is limited to 5,000 filtered rows and excludes voter/IP identifiers. Experimental native Elementor, Beaver Builder and Divi 5 controls are available in this version; real-builder testing is pending.
 
 == Track Likes & Charts ==
 Enable voting under AzuraCast > Track Likes & Charts and select stations. The existing [azura_player] automatically adds controls in the same WordPress wrapper, as a compact overlay that preserves the full iframe width. Use show_likes="no" to hide them for an individual embed. Set one heart color in Player appearance, applied to the outline and filled heart on all enabled stations. The button background stays transparent including on hover.

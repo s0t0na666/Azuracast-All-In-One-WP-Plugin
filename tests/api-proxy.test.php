@@ -111,7 +111,9 @@ azns_api_assert(
 azns_api_assert(
     ($nowplaying_request['args']['redirection'] ?? null) === 0
         && ($nowplaying_request['args']['sslverify'] ?? null) === true
-        && ($nowplaying_request['args']['timeout'] ?? null) === 12,
+        && ($nowplaying_request['args']['timeout'] ?? null) === 12
+        && ($nowplaying_request['args']['reject_unsafe_urls'] ?? null) === true
+        && ($nowplaying_request['args']['limit_response_size'] ?? null) === 4194305,
     'Upstream requests must use TLS verification, disable redirects and enforce a timeout.'
 );
 $ttl = reset($GLOBALS['azns_api_test_ttls']);
@@ -129,11 +131,11 @@ azns_api_assert(
 azns_api_assert(reset($GLOBALS['azns_api_test_ttls']) === 300, 'Non-live public resources must use the five-minute cache.');
 
 azns_api_reset_transport(['status' => 200, 'body' => '{"episodes":[]}']);
-$api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'podcast_episodes', 'episode/one');
+$api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'podcast_episodes', 'episode-one');
 $episode_request = $GLOBALS['azns_api_test_requests'][0];
 azns_api_assert(
-    $episode_request['url'] === 'https://radio.example.test/base-path/api/station/test_station/public/podcast/episode%2Fone/episodes',
-    'Podcast IDs must be URL-encoded as a single path segment.'
+    $episode_request['url'] === 'https://radio.example.test/base-path/api/station/test_station/public/podcast/episode-one/episodes',
+    'Podcast IDs must be sent as a single path segment.'
 );
 
 azns_api_reset_transport(['status' => 200, 'body' => '{"schedule":[]}']);
@@ -149,6 +151,9 @@ $invalid_id = $api->fetch((new AZNS_Test_API_Stations())->get('test_station'), '
 azns_api_assert(is_wp_error($invalid_id), 'Non-scalar podcast IDs must be rejected.');
 $empty_id = $api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'podcast_episodes', '   ');
 azns_api_assert(is_wp_error($empty_id), 'Empty podcast IDs must be rejected.');
+foreach (['..', 'a/b', 'a%2Fb', str_repeat('x', 129)] as $bad_id) {
+    azns_api_assert(is_wp_error($api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'podcast_episodes', $bad_id)), 'Unsafe or oversized podcast IDs must be rejected.');
+}
 
 azns_api_reset_transport(['status' => 503, 'body' => '{}']);
 $http_error = $api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'schedule');
@@ -161,6 +166,13 @@ azns_api_assert(is_wp_error($malformed) && $malformed->get_error_code() === 'azn
 azns_api_reset_transport(new WP_Error('http_request_failed', 'Connection timed out'));
 $network_error = $api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'schedule');
 azns_api_assert(is_wp_error($network_error) && $network_error->get_error_code() === 'http_request_failed', 'Transport WP_Error values must be propagated.');
+$retry = $api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'schedule');
+azns_api_assert(is_wp_error($retry) && count($GLOBALS['azns_api_test_requests']) === 1 && reset($GLOBALS['azns_api_test_ttls']) === 15, 'Fixed endpoints must briefly back off after an upstream failure.');
+azns_api_reset_transport(new WP_Error('http_request_failed', 'Private diagnostics'));
+$api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'podcast_episodes', 'unknown-id');
+azns_api_assert(!$GLOBALS['azns_api_test_cache'], 'Untrusted episode IDs must not generate negative cache entries.');
+azns_api_reset_transport(['status' => 200, 'body' => '["' . str_repeat('x', 4194304) . '"]']);
+azns_api_assert(is_wp_error($api->fetch((new AZNS_Test_API_Stations())->get('test_station'), 'schedule')), 'Oversized responses must be rejected before JSON decoding.');
 
 $api->routes();
 $route = $GLOBALS['azns_api_test_routes']['azns/v1/station/(?P<shortcode>[a-z0-9_-]+)/(?P<resource>nowplaying|podcasts|schedule|podcast-episodes)'];
@@ -183,12 +195,12 @@ $missing_episode_id = ($route['callback'])(new AZNS_Test_REST_Request([
 ]));
 azns_api_assert(is_wp_error($missing_episode_id) && ($missing_episode_id->get_error_data()['status'] ?? 0) === 400, 'Episode requests without an ID must return HTTP 400.');
 
-azns_api_reset_transport(['status' => 502, 'body' => '{}']);
+azns_api_reset_transport(new WP_Error('http_request_failed', 'Private upstream diagnostics'));
 $upstream_error = ($route['callback'])(new AZNS_Test_REST_Request([
     'shortcode' => 'test_station',
     'resource' => 'schedule',
 ]));
-azns_api_assert($upstream_error instanceof WP_REST_Response && $upstream_error->status === 502, 'Upstream failures must be translated to REST HTTP 502.');
+azns_api_assert($upstream_error instanceof WP_REST_Response && $upstream_error->status === 502 && $upstream_error->data === ['error' => 'AzuraCast API temporarily unavailable.'], 'Upstream failures must be translated to REST HTTP 502.');
 
 azns_api_reset_transport(['status' => 200, 'body' => '{"schedule":[]}']);
 $success = ($route['callback'])(new AZNS_Test_REST_Request([

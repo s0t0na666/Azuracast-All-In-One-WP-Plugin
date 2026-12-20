@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.8.0 — development candidate (unreleased)
+## 1.8.0 — native sticky player and analytics
 
+- Harden public REST proxy destination validation, response size, podcast IDs and failure backoff; avoid exposing transport diagnostics to visitors. Bound frontend request times in modern browsers and tolerate malformed track labels.
 - Add nonce- and capability-protected, filtered CSV downloads for vote history and track rankings, with formula protection and no IP/voter identifiers.
 - Add administrator vote analytics with period and station filters, totals, trends and Top 10.
 - Migrate to schema 3; use a bounded hourly WP-Cron job to remove expired IP windows without deleting historical votes.

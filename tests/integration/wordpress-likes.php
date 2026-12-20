@@ -114,6 +114,9 @@ $mock = static fn($pre,$args,$url) => str_contains($url,'radio.example.test') ? 
 add_filter('pre_http_request',$mock,10,3);
 azns_ci_response(azns_ci_request('POST','likes/vote',array_replace($base,['station'=>'second']),$headers),503);
 remove_filter('pre_http_request',$mock,10);
+// Simulate the expiry of the short negative cache before upstream recovery.
+$second_station = AZNS::get()->stations->get('second');
+delete_transient('azns_' . md5($second_station['url'] . '/api/nowplaying/' . rawurlencode($second_station['shortcode'])));
 $mock = static fn($pre,$args,$url) => str_contains($url,'radio.example.test') ? ['headers'=>[],'body'=>wp_json_encode(['now_playing'=>['song'=>['id'=>'song1','artist'=>'CI Artist','title'=>'CI Track']]]),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[]] : $pre;
 add_filter('pre_http_request',$mock,10,3);
 $r = $cast(array_replace($base,['station'=>'second']),$headers);

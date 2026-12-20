@@ -132,6 +132,7 @@ function createHarness(fetchImpl, type = 'next', art = false, extraWidgets = [],
         window,
         document,
         URL,
+        AbortSignal,
         WebSocket: FakeWebSocket,
         fetch: fetchImpl,
         setTimeout: (callback, delay) => {
@@ -595,6 +596,19 @@ test('falls back to WordPress if the direct schedule request is blocked', async 
         ['/wp-json/azns/v1/station/test_station/schedule', 'same-origin'],
     ]);
     assert.match(harness.target.textContent, /Proxy show/);
+});
+
+test('bounds direct and proxy fetches and handles malformed track metadata', async () => {
+    const signals = [];
+    const harness = createHarness(async (url, options) => {
+        signals.push(options.signal);
+        if (options.credentials === 'omit') throw new Error('Direct route failed');
+        return response({ playing_next: { song: { artist: 42, title: 'Valid title', text: {} } } });
+    });
+    await flushPromises();
+    assert.equal(signals.length, 2);
+    assert.ok(signals.every(signal => signal instanceof AbortSignal));
+    assert.match(harness.target.textContent, /Valid title/);
 });
 
 test('falls back to WordPress if the direct Now Playing payload is invalid', async () => {

@@ -107,7 +107,7 @@ Older unchecked items above remain a separate backlog, particularly native build
 - [ ] Verify sticky playback with real streams, theme/builders, and navigation; full page navigation is not persistent.
 - [x] Implement Gutenberg Top Tracks block exposing station, period, limit, artwork, vote counts and filter settings.
 
-CI and real-host verification of the development candidate are tracked separately from implementation; no release or merge is authorized yet. CSV exports are bounded to 5,000 filtered rows, cleanup to 500 windows per hourly execution.
+CI and real-host verification are tracked separately from implementation; experimental builder integrations still need real-builder verification. CSV exports are bounded to 5,000 filtered rows, cleanup to 500 windows per hourly execution.
 
 These six proposals were approved by the maintainer for the next version. Keep them separate from the 1.7.0 release.
 
