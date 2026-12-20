@@ -85,7 +85,7 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 - [x] PHP 8.1–8.6, WordPress 7.2 integration with MariaDB 10.6/MySQL 5.7, 8.0, 8.4, JavaScript regression tests, Plugin Check and clean ZIP.
 - [x] Maintainer reports the updated appearance and functionality look OK in staging.
 
-- [x] Configurable heart hover color with backward-compatible default, live admin preview, both heart states and stations, settings round-trip, theme conflict, keyboard and touch support. Verified in Chromium and actual WordPress HTTP admin tests ([CI run](https://github.com/s0t0na666/WP-Azura-shortcode/actions/runs/50606673140)).
+- [x] Single color for outline/filled heart, replacing the previous optional hover-color setting at maintainer request. Button background remains transparent, including theme-generated hover/active/focus styling; final staging verification pending.
 
 ### Remaining before release
 

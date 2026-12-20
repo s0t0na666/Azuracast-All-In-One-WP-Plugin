@@ -53,7 +53,7 @@ jobs:
         run: node --test tests/*.test.js
 
   browser-hover:
-    name: Chromium hover and color preview
+    name: Chromium transparent heart and color preview
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,7 +68,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/azns-browser" --no-save playwright@1.62.1
           "$RUNNER_TEMP/azns-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Render both station players and test real hover behavior
+      - name: Render both station players and test transparent interaction states
         env:
           NODE_PATH: ${{ runner.temp }}/azns-browser/node_modules
           AZNS_HOVER_FIXTURE: ${{ runner.temp }}/azns-hover-fixture.html

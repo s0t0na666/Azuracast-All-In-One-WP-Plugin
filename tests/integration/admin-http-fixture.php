@@ -10,13 +10,15 @@ if (($args[0] ?? '') === 'assert-empty') {
         if ((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$table)) !== 0) throw new RuntimeException('Reset left data in ' . $table);
     }
     $s = AZNS_Likes::settings();
-    if ($s['color'] !== '#1da5cc' || $s['hover_color'] !== '#fe8941' || count($s['stations']) !== 2) throw new RuntimeException('Saved color/stations not retained');
+    if ($s['color'] !== '#1da5cc' || array_key_exists('hover_color', get_option(AZNS_Likes::OPT)) || count($s['stations']) !== 2) throw new RuntimeException('Saved color/stations not retained');
     foreach (['ci_radio','second'] as $slug) {
         $player = do_shortcode('[azura_player station="' . $slug . '"]');
-        if (!str_contains($player, 'style="--azns-heart-hover:#fe8941 !important;color:var(--azns-heart-hover-active,#1da5cc) !important"')) throw new RuntimeException('Saved color not applied to ' . $slug);
+        if (!str_contains($player, 'style="color:#1da5cc !important;background:transparent !important;box-shadow:none !important"')) throw new RuntimeException('Saved color not applied to ' . $slug);
     }
     return;
 }
+// Simulate the previous test build storing a hover color. It must disappear after saving.
+update_option(AZNS_Likes::OPT, array_merge(AZNS_Likes::settings(), ['hover_color'=>'#8f2447']));
 foreach (['ci_radio'=>['HTTP Track A','HTTP Track B'],'second'=>['HTTP Track C','HTTP Track D']] as $code=>$titles) {
     $station = AZNS::get()->stations->get($code);
     foreach ($titles as $title) {

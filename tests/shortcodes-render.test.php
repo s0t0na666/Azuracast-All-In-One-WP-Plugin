@@ -180,12 +180,13 @@ require_once __DIR__ . '/../includes/class-azns-likes.php';
 $GLOBALS['likes_options'] = [];
 azns_shortcode_assert(!str_contains($shortcodes->render([], '', 'azura_player'), 'azns-like-button'), 'Upgrade must not enable voting by default.');
 $GLOBALS['likes_options'][AZNS_Likes::OPT] = ['enabled'=>1,'stations'=>['test_station','other_station'],'color'=>'#12a7cc'];
-azns_shortcode_assert(AZNS_Likes::settings()['hover_color'] === '#12a7cc', 'Existing sites must inherit their selected color for hover.');
-azns_shortcode_assert(AZNS_Likes::sanitize(['color'=>'#12a7cc','hover_color'=>'red;display:none'])['hover_color'] === '#12a7cc', 'Invalid hover colors must fall back to the normal color.');
-$GLOBALS['likes_options'][AZNS_Likes::OPT]['hover_color'] = '#fa7544';
+$GLOBALS['likes_options'][AZNS_Likes::OPT]['hover_color'] = '#8f2447';
+azns_shortcode_assert(AZNS_Likes::settings()['color'] === '#12a7cc' && !array_key_exists('hover_color', AZNS_Likes::settings()), 'Existing hover settings must be ignored while preserving the selected normal color.');
 $player_likes = $shortcodes->render([], '', 'azura_player');
 $other_player = $shortcodes->render(['station'=>'other_station'], '', 'azura_player');
-foreach ([$player_likes,$other_player] as $rendered) azns_shortcode_assert(str_contains($rendered,'class="azns-heart" aria-hidden="true" style="--azns-heart-hover:#fa7544 !important;color:var(--azns-heart-hover-active,#12a7cc) !important"'), 'Saved heart color must apply to every individual player, including station custom CSS.');
+foreach ([$player_likes,$other_player] as $rendered) azns_shortcode_assert(str_contains($rendered,'class="azns-heart" aria-hidden="true" style="color:#12a7cc !important;background:transparent !important;box-shadow:none !important"'), 'Saved heart color must apply to every individual player, including station custom CSS.');
+
+foreach ([$player_likes,$other_player] as $rendered) azns_shortcode_assert(str_contains($rendered, 'class="azns-like-button" style="background:transparent !important;box-shadow:none !important;') && !str_contains($rendered,'#8f2447'), 'Legacy hover color may not paint either player background.');
 
 azns_shortcode_assert(str_contains($player_likes, 'azns-player-likes azns-dark azns-like-top') && str_contains($player_likes, 'azns-like-button') && str_contains($player_likes, '<iframe'), 'Enabled player embeds integrate the controls within their wrapper.');
 azns_shortcode_assert(!str_contains($shortcodes->render(['show_likes'=>'no'], '', 'azura_player'), 'azns-like-button'), 'Individual embeds can opt out.');

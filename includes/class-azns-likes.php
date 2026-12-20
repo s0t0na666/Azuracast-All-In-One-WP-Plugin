@@ -31,7 +31,6 @@ final class AZNS_Likes {
     public static function sanitize($value) {
         $value = is_array($value) ? $value : [];
         $color = self::hex_color($value['color'] ?? null, '#e54870');
-        $hover = self::hex_color($value['hover_color'] ?? null, $color);
         return [
             'enabled' => !empty($value['enabled']),
             'stations' => array_values(array_unique(array_filter(array_map(
@@ -40,7 +39,6 @@ final class AZNS_Likes {
             )))),
             'verification' => ($value['verification'] ?? '') === 'browser' ? 'browser' : 'server',
             'color' => $color,
-            'hover_color' => $hover,
             'position' => ($value['position'] ?? '') === 'bottom' ? 'bottom' : 'top',
         ];
     }
@@ -164,14 +162,13 @@ final class AZNS_Likes {
                         <h2><span class="dashicons dashicons-art" aria-hidden="true"></span> Player appearance</h2>
                         <div class="azns-admin-heart-preview" aria-hidden="true">
                             <div class="azns-admin-preview-art"></div><div class="azns-admin-preview-bars"><span></span><span></span></div>
-                            <span id="azns-heart-preview" style="--azns-preview-color:<?php echo esc_attr($s['color']); ?>;--azns-preview-hover:<?php echo esc_attr($s['hover_color']); ?>">♥</span>
+                            <span id="azns-heart-preview" style="--azns-preview-color:<?php echo esc_attr($s['color']); ?>">♥</span>
                         </div>
                         <div class="azns-admin-fields">
                             <label>Heart color <input type="color" id="azns-heart-color" name="azns_likes_settings[color]" value="<?php echo esc_attr($s['color']); ?>"></label>
-                            <label>Hover color <input type="color" id="azns-heart-hover-color" name="azns_likes_settings[hover_color]" value="<?php echo esc_attr($s['hover_color']); ?>"></label>
-                            <label class="azns-admin-wide">Heart position <select name="azns_likes_settings[position]"><option value="top" <?php selected($s['position'], 'top'); ?>>Top right</option><option value="bottom" <?php selected($s['position'], 'bottom'); ?>>Bottom right</option></select></label>
+                            <label>Heart position <select name="azns_likes_settings[position]"><option value="top" <?php selected($s['position'], 'top'); ?>>Top right</option><option value="bottom" <?php selected($s['position'], 'bottom'); ?>>Bottom right</option></select></label>
                         </div>
-                        <p class="description">Both colors apply to every enabled station, in both heart states. Hover over the preview heart to see the hover color.</p>
+                        <p class="description">The same color applies to the outline and filled heart on every enabled station. The button background stays transparent.</p>
                     </section>
                     <section class="azns-admin-panel azns-admin-wide">
                         <h2><span class="dashicons dashicons-shield" aria-hidden="true"></span> Track verification</h2>

@@ -44,14 +44,15 @@ def forms_and_page():
     return [f for f in parser.forms if f["inputs"].get("action") == "azns_reset_votes"], html
 likes = get(BASE+"/wp-admin/admin.php?page=azns-likes")
 assert "azns-admin-css" in likes and "azns-heart-color" in likes, "Likes screen missing styling/color"
+assert "azns-heart-hover-color" not in likes and "azns_likes_settings[hover_color]" not in likes, "Removed hover setting still appears"
 settings_parser = Forms()
 settings_parser.feed(likes)
 settings = next(f for f in settings_parser.forms if f["inputs"].get("option_page")=="azns_likes")
 payload = [(k,v) for k,v in settings["inputs"].items() if not k.startswith("azns_likes_settings[")]
-payload += [("azns_likes_settings[enabled]","1"),("azns_likes_settings[stations][]","ci_radio"),("azns_likes_settings[stations][]","second"),("azns_likes_settings[color]","#1da5cc"),("azns_likes_settings[hover_color]","#fe8941"),("azns_likes_settings[verification]","browser"),("azns_likes_settings[position]","top")]
+payload += [("azns_likes_settings[enabled]","1"),("azns_likes_settings[stations][]","ci_radio"),("azns_likes_settings[stations][]","second"),("azns_likes_settings[color]","#1da5cc"),("azns_likes_settings[verification]","browser"),("azns_likes_settings[position]","top")]
 with opener.open(Request(urljoin(BASE+"/wp-admin/",settings["action"]),data=urlencode(payload).encode()),timeout=20) as response:
     page = response.read().decode(errors="replace")
-    assert "#1da5cc" in page and "#fe8941" in page, "Custom colors failed to save"
+    assert "#1da5cc" in page and "azns-heart-hover-color" not in page, "Single heart color failed to save"
 
 def choose(scope, title=None):
     forms, page = forms_and_page()
