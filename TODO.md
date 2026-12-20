@@ -73,13 +73,26 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 
 - [x] Use Upcoming Show for future entries by default and allow a per-station override.
 
-## 1.7.0 — deferred staging feedback (Track Likes & Charts)
+## 1.7.0 — Track Likes & Charts release candidate
 
-- [ ] **Player vertical spacing:** Reduce the excessive space above and below the embedded player on staging. Determine whether it originates from the WordPress widget margin/padding, iframe height or the embedded page itself. Preserve the full original progress and volume bar widths/positions, the 22.5px heart overlay, playback controls, and responsive desktop/mobile behavior.
-- [ ] **Administrator vote reset:** Add a clearly scoped reset in the Vote Log settings (single track, selected station, or all stations). Require administrator permissions, a nonce and explicit confirmation showing the scope and that historical votes will be deleted. Do not reset other station configuration or plugin settings.
-- [ ] **Vote persistence and deletion integrity:** Verify actual WordPress database behavior, not just mocked tests. Test like, unlike, re-like, concurrent submissions, duplicate prevention across browsers sharing the same IP, 24-hour window expiry and historical chart counts, and upgrade from existing vote records. Ensure reset removes the chosen vote history and matching IP windows atomically, leaves unrelated records intact, and updates Vote Log, public charts and heart state after refresh. Test clean failure/rollback and confirm no orphaned records or stale counts.
+### Implemented and verified in CI
 
-Implementation resumed at maintainer request. Compact WordPress wrapper spacing and scoped administrator resets are implemented on the feature branch; the iframe internals and live sites are unchanged. Automated rollback and concurrency checks are configured. Keep the above checkboxes open until CI results and actual staging behavior are verified. Do not reset live votes as part of testing.
+- [x] Compact player wrapper vertical spacing, preserving iframe dimensions, original playback controls and 22.5px heart overlay.
+- [x] Administrator reset by track, station shortcode, or all stations; explicit typed confirmation, nonce, capability checks and direct admin POST forms.
+- [x] Real database and HTTP tests for vote persistence, unlike/re-like, same-IP duplicate prevention, 24-hour expiry, historical charts, schema migration, scoped reset, rollbacks and concurrent requests.
+- [x] Preserve selected heart color across multiple stations and both heart states; retain individual station themes.
+- [x] Shared admin navigation, responsive panels, color preview, sortable vote log and reset controls.
+- [x] PHP 8.1–8.6, WordPress 7.2 integration with MariaDB 10.6/MySQL 5.7, 8.0, 8.4, JavaScript regression tests, Plugin Check and clean ZIP.
+- [x] Maintainer reports the updated appearance and functionality look OK in staging.
+
+### Remaining before release
+
+- [ ] **Configurable heart hover color:** Add a second color picker in Track Likes & Charts → Player appearance. Apply the saved hover color consistently to all enabled stations, without changing the normal color, filled/outline state, dimensions or position. Use the existing normal color as the backwards-compatible default; expose the hover preview and preserve keyboard focus visibility. Test both stations, both heart states, settings round-trip, theme/custom CSS conflicts and touch devices.
+- [ ] Final staging smoke test: confirm all reset scopes, re-voting after reset, current charts, heart colors, mobile/desktop admin and player appearance, existing shortcodes/blocks and upgrade from 1.6.1 without losing configuration. Use disposable test data; do not reset live votes.
+- [ ] Review remaining Plugin Check warnings (prepared SQL identifiers and direct database access), chart/log queries at larger vote volumes and managed/shared hosting cache, proxy, REST and upstream DNS behavior.
+- [ ] Update docs/changelog, run final CI, verify installable ZIP and obtain maintainer approval before merging or publishing v1.7.0.
+
+Older unchecked items above remain a separate backlog, particularly native builder integrations, temporary network recovery and log-file access verification; they are not automatically part of the 1.7.0 release scope.
 
 ## Architecture and operational notes
 
