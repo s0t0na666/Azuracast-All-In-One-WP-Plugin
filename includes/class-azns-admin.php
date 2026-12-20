@@ -34,7 +34,7 @@ final class AZNS_Admin {
     }
 
     public static function navigation($current) {
-        $pages = ['azns'=>['Stations','dashicons-admin-site-alt3'], 'azns-likes'=>['Likes & Charts','dashicons-heart'], 'azns-vote-log'=>['Vote Log','dashicons-chart-bar'], 'azns-shortcodes'=>['Shortcodes','dashicons-shortcode'], 'azns-logs'=>['Diagnostics','dashicons-clipboard']];
+        $pages = ['azns'=>['Stations','dashicons-admin-site-alt3'], 'azns-likes'=>['Likes & Charts','dashicons-heart'], 'azns-vote-log'=>['Vote Log','dashicons-list-view'], 'azns-analytics'=>['Analytics','dashicons-chart-bar'], 'azns-shortcodes'=>['Shortcodes','dashicons-shortcode'], 'azns-logs'=>['Diagnostics','dashicons-clipboard']];
         echo '<nav class="azns-admin-nav" aria-label="AzuraCast Suite">';
         foreach ($pages as $slug => [$label,$icon]) {
             printf('<a href="%s" %s><span class="dashicons %s" aria-hidden="true"></span>%s</a>', esc_url(admin_url('admin.php?page=' . $slug)), $current === $slug ? 'aria-current="page"' : '', esc_attr($icon), esc_html($label));

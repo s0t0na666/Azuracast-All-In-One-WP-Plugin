@@ -33,7 +33,7 @@ final class AZNS_Shortcodes {
     }
 
     public function render($attributes, $content = '', $tag = '') {
-        $attributes = shortcode_atts(['station' => '', 'limit' => 10, 'native' => false, 'show_likes' => 'yes', 'period' => '7d', 'show_filters' => 'yes', 'show_art' => 'yes', 'show_votes' => 'yes', 'theme' => ''], (array) $attributes, $tag);
+        $attributes = shortcode_atts(['station' => '', 'limit' => 10, 'native' => false, 'show_likes' => 'yes', 'period' => '7d', 'show_filters' => 'yes', 'show_art' => 'yes', 'show_votes' => 'yes', 'theme' => '', 'sticky' => 'no'], (array) $attributes, $tag);
         if ($tag === 'azura_top_tracks') return $this->render_charts($attributes);
         $station = $this->stations->get($attributes['station']);
         if (!$station) { return current_user_can('manage_options') ? '<p>Configure an AzuraCast station first.</p>' : ''; }
@@ -96,6 +96,12 @@ final class AZNS_Shortcodes {
                 if ($station['css'] !== '') $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
             }
             $html .= '</div>';
+            if ($type === 'player' && $attributes['sticky'] === 'yes') {
+                wp_enqueue_script('azns-sticky');
+                // Keep the original iframe mounted. Only its positioning changes.
+                $html = '<div class="azns-sticky-anchor"><div class="azns-sticky-panel">' . $html
+                    . '<button type="button" class="azns-sticky-dismiss" hidden>Return player to page</button></div></div>';
+            }
             return $html;
         }
 

@@ -8,7 +8,7 @@
     const { registerBlockType } = wp.blocks;
     const { createElement, Fragment } = wp.element;
     const { InspectorControls, useBlockProps } = wp.blockEditor;
-    const { PanelBody, SelectControl, RangeControl, Placeholder } = wp.components;
+    const { PanelBody, SelectControl, RangeControl, Placeholder, ToggleControl } = wp.components;
 
     const stationOptions = [
         { label: 'Use default station', value: '' },
@@ -82,7 +82,21 @@
             icon: 'radio',
             preview: 'Live DJ or AutoDJ mode is rendered on the published page.',
         },
+        {
+            name: 'azns/top-tracks',
+            title: 'AzuraCast Top Tracks',
+            description: 'Rank tracks by listener votes.',
+            icon: 'chart-bar',
+            preview: 'Track rankings are rendered on the published page.',
+            hasLimit: true,
+            chart: true,
+        },
     ];
+
+    const periods = [
+        ['24h','Last 24 hours'], ['7d','Last 7 days'], ['30d','Last 30 days'],
+        ['90d','Last 90 days'], ['365d','Last year'], ['all','All time'],
+    ].map(([value,label]) => ({value,label}));
 
     definitions.forEach(definition => {
         registerBlockType(definition.name, {
@@ -91,18 +105,26 @@
             icon: definition.icon,
             category: 'widgets',
             attributes: {
-                station: { type: 'string', default: '' },
+                station: { type: 'string', default: definition.chart ? 'all' : '' },
                 limit: { type: 'number', default: 10 },
+                ...(definition.name === 'azns/player' ? {sticky:{type:'boolean',default:false}} : {}),
+                ...(definition.chart ? {
+                    period: {type:'string',default:'7d'},
+                    showArt: {type:'boolean',default:true},
+                    showVotes: {type:'boolean',default:true},
+                    showFilters: {type:'boolean',default:true},
+                } : {}),
             },
             edit: props => {
-                const selectedStation = stationOptions.find(option => option.value === props.attributes.station);
+                const options = definition.chart ? [{label:'All enabled stations',value:'all'}, ...stationOptions] : stationOptions;
+                const selectedStation = options.find(option => option.value === props.attributes.station);
                 const stationLabel = selectedStation ? selectedStation.label : 'Use default station';
                 const controls = [
                     createElement(SelectControl, {
                         key: 'station',
                         label: 'AzuraCast station',
-                        value: props.attributes.station || '',
-                        options: stationOptions,
+                        value: props.attributes.station ?? (definition.chart ? 'all' : ''),
+                        options,
                         help: 'Choose a configured station or use the default station from plugin settings.',
                         onChange: value => props.setAttributes({ station: value }),
                     }),
@@ -111,15 +133,32 @@
                 if (definition.hasLimit) {
                     controls.push(createElement(RangeControl, {
                         key: 'limit',
-                        label: 'Maximum history entries',
+                        label: definition.chart ? 'Maximum tracks' : 'Maximum history entries',
                         value: props.attributes.limit || 10,
                         min: 1,
                         max: 50,
-                        help: 'AzuraCast may return fewer entries according to the station API history setting.',
+                        help: definition.chart ? 'Number of ranked tracks to display.' : 'AzuraCast may return fewer entries according to the station API history setting.',
                         onChange: value => props.setAttributes({ limit: value }),
                     }));
                 }
 
+                if (definition.name === 'azns/player') {
+                    controls.push(createElement(ToggleControl,{key:'sticky',label:'Sticky player on scroll',
+                        checked:props.attributes.sticky === true,onChange:value=>props.setAttributes({sticky:value}),
+                        help:'Keep the original player visible after scrolling past it.'}));
+                }
+                if (definition.chart) {
+                    controls.push(createElement(SelectControl, {
+                        key:'period', label:'Chart period', value:props.attributes.period || '7d',
+                        options:periods, onChange:value => props.setAttributes({period:value}),
+                    }));
+                    for (const [key,label] of [['showArt','Show artwork'],['showVotes','Show vote counts'],['showFilters','Show period filter']]) {
+                        controls.push(createElement(ToggleControl, {
+                            key,label,checked:props.attributes[key] !== false,
+                            onChange:value => props.setAttributes({[key]:value}),
+                        }));
+                    }
+                }
                 return createElement(
                     Fragment,
                     null,

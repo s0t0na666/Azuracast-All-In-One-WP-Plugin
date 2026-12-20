@@ -198,7 +198,11 @@ preg_match('~<iframe[^>]*></iframe>~', $player, $plain_iframe);
 preg_match('~<iframe[^>]*></iframe>~', $player_likes, $likes_iframe);
 azns_shortcode_assert(!empty($plain_iframe[0]) && $plain_iframe[0] === $likes_iframe[0], 'Enabling likes must preserve the original iframe markup, width and height.');
 
+$sticky = $shortcodes->render(['sticky'=>'yes'], '', 'azura_player');
+azns_shortcode_assert(substr_count($sticky,'<iframe') === 1 && str_contains($sticky,'azns-sticky-anchor') && str_contains($sticky,'azns-sticky-dismiss'), 'Sticky mode must keep one iframe and render dismiss control.');
+azns_shortcode_assert(!str_contains($player_likes,'azns-sticky-anchor'), 'Sticky mode must be opt-in.');
 // Optional temporary fixture for real-browser regression testing in CI.
 if ($fixture = getenv('AZNS_HOVER_FIXTURE')) {
     file_put_contents($fixture, $player_likes . $other_player);
+    file_put_contents($fixture . '.sticky', $sticky);
 }

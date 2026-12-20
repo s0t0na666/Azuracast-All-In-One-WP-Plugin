@@ -5,7 +5,9 @@ if (!defined('ABSPATH')) { exit; }
 final class AZNS_Likes {
     const OPT = 'azns_likes_settings';
     const SCHEMA = 'azns_likes_schema';
-    const SCHEMA_VERSION = '2';
+    const SCHEMA_VERSION = '3';
+    const CLEANUP_HOOK = 'azns_cleanup_vote_windows';
+    const CLEANUP_BATCH = 500;
     const VOTE_WINDOW = 86400;
     const PERIODS = ['24h' => 86400, '7d' => 604800, '30d' => 2592000, '90d' => 7776000, '365d' => 31536000, 'all' => 0];
     private $stations;
@@ -16,6 +18,8 @@ final class AZNS_Likes {
         $this->stations = $stations;
         $this->api = $api;
         add_action('init', [self::class, 'install']);
+        add_action('init', [self::class, 'schedule_cleanup'], 20);
+        add_action(self::CLEANUP_HOOK, [self::class, 'cleanup_windows']);
         add_action('rest_api_init', [$this, 'routes']);
         add_action('admin_menu', [$this, 'menu']);
         add_action('admin_enqueue_scripts', [$this, 'enqueue']);
@@ -107,16 +111,39 @@ final class AZNS_Likes {
             owner_hash char(64) NOT NULL,
             created_at datetime NOT NULL,
             cancelled tinyint(1) NOT NULL DEFAULT 0,
-            PRIMARY KEY  (track_key,ip_hash)
+            PRIMARY KEY  (track_key,ip_hash),
+            KEY created_at (created_at)
         ) ENGINE=InnoDB $collate;");
         // Row locking and rollback require transactional tables.
         foreach ([$tracks, $votes, $windows] as $table) {
             $status = $wpdb->get_row($wpdb->prepare('SHOW TABLE STATUS LIKE %s', $wpdb->esc_like($table)), ARRAY_A);
             if (!is_array($status) || strtolower($status['Engine'] ?? '') !== 'innodb') return;
         }
-        if ($wpdb->get_var("SHOW COLUMNS FROM $votes LIKE 'ip_hash'") === 'ip_hash') {
+        if ($wpdb->get_var("SHOW COLUMNS FROM $votes LIKE 'ip_hash'") === 'ip_hash'
+            && $wpdb->get_row($wpdb->prepare('SHOW INDEX FROM %i WHERE Key_name=%s', $windows, 'created_at'), ARRAY_A)) {
             update_option(self::SCHEMA, self::SCHEMA_VERSION, false);
         }
+    }
+
+    /** WP-Cron needs no external service; inactive sites may run the job late. */
+    public static function schedule_cleanup() {
+        if (get_option(self::SCHEMA) === self::SCHEMA_VERSION && !wp_next_scheduled(self::CLEANUP_HOOK)) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'hourly', self::CLEANUP_HOOK);
+        }
+    }
+
+    /** Delete only expired windows, never historical likes or metadata.
+     * The cutoff is evaluated again by the atomic DELETE under the row lock.
+     * A concurrently renewed window is therefore retained.
+     */
+    public static function cleanup_windows() {
+        if (get_option(self::SCHEMA) !== self::SCHEMA_VERSION) return 0;
+        global $wpdb;
+        $cutoff = gmdate('Y-m-d H:i:s', time() - self::VOTE_WINDOW);
+        return $wpdb->query($wpdb->prepare(
+            'DELETE FROM %i WHERE created_at <= %s ORDER BY created_at,track_key,ip_hash LIMIT %d',
+            $wpdb->prefix . 'azns_vote_windows', $cutoff, self::CLEANUP_BATCH
+        ));
     }
 
     public function menu() {
@@ -206,7 +233,7 @@ final class AZNS_Likes {
         $view = $param('view') === 'tracks' ? 'tracks' : 'votes';
         $period = self::period($param('period', 'all'));
         $station = sanitize_title($param('station'));
-        $search = $param('s');
+        $search = substr($param('s'), 0, 200);
         $sorts = $view === 'tracks'
             ? ['votes' => 'vote_count', 'date' => 'last_vote', 'station' => 'station', 'artist' => 'artist', 'title' => 'title']
             : ['date' => 'created_at', 'station' => 'station', 'artist' => 'artist', 'title' => 'title', 'ip' => 'ip_hash'];
@@ -270,6 +297,7 @@ final class AZNS_Likes {
                 <label>Search <input type="search" name="s" value="<?php echo esc_attr($search); ?>" placeholder="Artist, title or song ID"></label>
                 <?php submit_button('Filter', 'secondary', '', false); ?>
             </form>
+            <?php if (class_exists('AZNS_Reports')) AZNS_Reports::export_form($params); ?>
             <p><?php echo esc_html((string) $total); ?> <?php echo $view === 'tracks' ? 'tracks' : 'votes'; ?> · Page <?php echo esc_html("$page / $pages"); ?></p>
             <div class="azns-admin-table-scroll"><table class="widefat striped azns-admin-table"><thead><tr>
                 <?php foreach ($headers as $column=>$label) : ?>
@@ -650,14 +678,14 @@ final class AZNS_Likes {
         $tracks = $wpdb->prefix . 'azns_tracks';
         $votes = $wpdb->prefix . 'azns_votes';
         $placeholders = implode(',', array_fill(0, count($keys), '%s'));
-        $args = $keys;
+        $args = array_merge([$tracks, $votes], $keys);
         $where = "t.source_key IN ($placeholders)";
         if (self::PERIODS[$period]) {
             $where .= ' AND v.created_at >= %s';
             $args[] = gmdate('Y-m-d H:i:s', time() - self::PERIODS[$period]);
         }
         $args[] = $limit;
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,t.art_url,COUNT(*) AS votes FROM $tracks t INNER JOIN $votes v ON t.track_key=v.track_key WHERE $where GROUP BY t.track_key,t.station,t.artist,t.title,t.art_url ORDER BY votes DESC,t.track_key ASC LIMIT %d", $args), ARRAY_A);
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,t.art_url,COUNT(*) AS votes FROM %i t INNER JOIN %i v ON t.track_key=v.track_key WHERE $where GROUP BY t.track_key,t.station,t.artist,t.title,t.art_url ORDER BY votes DESC,t.track_key ASC LIMIT %d", $args), ARRAY_A);
         return !$wpdb->last_error && is_array($rows) ? $this->response($rows) : $this->error('database', 'Charts temporarily unavailable.', 503);
     }
 

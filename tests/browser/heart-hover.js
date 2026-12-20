@@ -9,6 +9,8 @@ const root = path.join(__dirname, '../..');
 const fixture = fs.readFileSync(process.env.AZNS_HOVER_FIXTURE, 'utf8');
 const frontCSS = fs.readFileSync(path.join(root, 'assets/css/front.css'), 'utf8');
 const adminCSS = fs.readFileSync(path.join(root, 'assets/css/admin.css'), 'utf8');
+const stickyFixture = fs.readFileSync(process.env.AZNS_HOVER_FIXTURE + '.sticky', 'utf8');
+const stickyJS = fs.readFileSync(path.join(root,'assets/js/sticky.js'),'utf8');
 const adminJS = fs.readFileSync(path.join(root, 'assets/js/admin.js'), 'utf8');
 const color = locator => locator.evaluate(el => getComputedStyle(el).color);
 // Reproduce the reported pink hover background, including aggressive theme !important rules.
@@ -80,6 +82,29 @@ async function populate(page) {
         await preview.hover();
         assert.equal(await color(preview),'rgb(170, 187, 204)');
         assert.equal(await page.locator('input[type=color]').count(),1);
+        for (const width of [1000,390]) {
+            const sticky = await browser.newPage({viewport:{width,height:700}});
+            let loads=0;
+            await sticky.route('**/*', route => { loads++; return route.fulfill({contentType:'text/html',body:'<p>Radio player fixture</p>'}); });
+            await sticky.setContent('<style>'+frontCSS+'</style><div style="height:80px"></div>'+stickyFixture+'<div style="height:2000px"></div>');
+            await sticky.addScriptTag({content:stickyJS});
+            const original = sticky.locator('.azns-sticky-panel iframe');
+            await original.evaluate(el=>{el.loading='eager';el.dataset.original='true'});
+            await sticky.waitForFunction(()=>document.querySelector('.azns-sticky-panel iframe')?.dataset.original==='true');
+            await sticky.frameLocator('.azns-sticky-panel iframe').getByText('Radio player fixture').waitFor();
+            const originalLoads=loads;
+            await sticky.evaluate(()=>window.scrollTo(0,500));
+            await sticky.locator('.azns-sticky-docked').waitFor();
+            assert.equal(await original.count(),1);
+            assert.equal(await original.getAttribute('data-original'),'true');
+            const box=await sticky.locator('.azns-sticky-panel').boundingBox();
+            assert.ok(box.x>=-1 && box.x+box.width<=width+1 && box.y>=0 && box.y+box.height<=701,'Docked player outside viewport');
+            await sticky.getByRole('button',{name:'Return player to page'}).click();
+            await sticky.locator('.azns-sticky-docked').waitFor({state:'detached'});
+            assert.equal(loads,originalLoads,'Docking must not reload the iframe');
+            await sticky.close();
+        }
+        console.log('Chromium desktop/mobile sticky player retains one iframe without reloading.');
         console.log('Chromium: #8f2447 theme hover/active/focus/disabled/pressed backgrounds blocked, both station hearts retain one color, focus ring, touch and live preview passed.');
     } finally { await browser.close(); }
 })().catch(error => {console.error(error);process.exitCode=1});

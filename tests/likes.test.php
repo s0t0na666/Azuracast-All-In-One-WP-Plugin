@@ -3,7 +3,7 @@
 define('ABSPATH', __DIR__);
 define('ARRAY_A', 'ARRAY_A');
 define('MINUTE_IN_SECONDS', 60);
-$options = ['azns_likes_schema' => '2', 'azns_likes_settings' => ['enabled' => 1, 'stations' => ['first', 'second']]];
+$options = ['azns_likes_schema' => '3', 'azns_likes_settings' => ['enabled' => 1, 'stations' => ['first', 'second']]];
 $transients = [];
 $_SERVER['REMOTE_ADDR'] = '192.0.2.1';
 function add_action(...$args) {}

@@ -82,6 +82,32 @@ azns_ci_check(count($charts) === 1 && (int)$charts[0]['votes'] === 2,'24h chart 
 $charts = azns_ci_response(azns_ci_request('GET','likes/charts',['station'=>'all','period'=>'all','limit'=>10]));
 azns_ci_check(count($charts) === 2 && (int)$charts[0]['votes'] === 3,'Historical chart failed');
 
+// Upgrade schema 2 -> 3 without rewriting historical votes or active windows.
+$before_upgrade = [$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$votes)), $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$windows))];
+azns_ci_check($wpdb->query($wpdb->prepare('ALTER TABLE %i DROP INDEX created_at',$windows)) !== false,'Cannot simulate v2 schema');
+update_option(AZNS_Likes::SCHEMA,'2');
+AZNS_Likes::install();
+azns_ci_check(get_option(AZNS_Likes::SCHEMA) === '3','v2 -> v3 migration failed');
+azns_ci_check($before_upgrade === [$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$votes)), $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$windows))],'Migration lost votes or windows');
+// Exercise real DELETE cutoff, batch bound, and historical counts.
+for ($i=0; $i<AZNS_Likes::CLEANUP_BATCH+1; $i++) {
+    $fingerprint = hash('sha256', 'cleanup-fixture-' . $i);
+    azns_ci_check($wpdb->insert($windows,['track_key'=>$track_key,'ip_hash'=>$fingerprint,'vote_key'=>$fingerprint,'owner_hash'=>$fingerprint,'created_at'=>$old,'cancelled'=>$i%2]) === 1,'Cleanup fixture failed');
+}
+azns_ci_check(AZNS_Likes::cleanup_windows() === AZNS_Likes::CLEANUP_BATCH,'Cleanup exceeded batch or skipped expired windows');
+azns_ci_check(AZNS_Likes::cleanup_windows() === 1,'Remaining expired window missing');
+azns_ci_check((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$windows)) === (int)$before_upgrade[1],'Active windows deleted');
+azns_ci_check((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$votes)) === (int)$before_upgrade[0],'Historical votes deleted');
+AZNS_Likes::schedule_cleanup();
+azns_ci_check(wp_next_scheduled(AZNS_Likes::CLEANUP_HOOK) !== false,'Cleanup cron not scheduled');
+$filters = AZNS_Reports::filters(['station'=>'ci_radio','period'=>'24h','view'=>'votes','s'=>'CI']);
+$report = AZNS_Reports::export_rows($filters);
+azns_ci_check(count($report) === 2 && array_keys($report[0]) === ['station','song_id','artist','title','created_at'],'Vote export leaked identifiers or filters failed');
+$filters['view'] = 'tracks';
+$report = AZNS_Reports::export_rows($filters);
+azns_ci_check(count($report) === 1 && (int)$report[0]['votes'] === 2,'Ranking CSV aggregation failed');
+$data = AZNS_Reports::analytics($filters);
+azns_ci_check(is_array($data) && (int)$data['summary']['votes'] === 2 && (int)$data['summary']['tracks'] === 1 && count($data['top']) === 1,'Analytics aggregation failed: ' . $wpdb->last_error);
 // Exercise server verification without relying on external DNS in CI.
 update_option(AZNS_Likes::OPT, ['enabled'=>true,'stations'=>['ci_radio','second'],'verification'=>'server']);
 $mock = static fn($pre,$args,$url) => str_contains($url,'radio.example.test') ? new WP_Error('http_request_failed','CI outbound blocked') : $pre;

@@ -6,6 +6,8 @@ WordPress plugin for embedding AzuraCast public pages and displaying radio compo
 
 Current release: [1.7.0](https://github.com/s0t0na666/WP-Azura-shortcode/releases/tag/v1.7.0).
 
+Development branch: 1.8.0 candidate, not a production release.
+
 The plugin uses AzuraCast public-page embeds for the full Player, History shortcode, Podcasts, and Schedule interfaces. The Gutenberg History block is a native WordPress list sourced from AzuraCast's `song_history` data and applies its own display limit. A compact Upcoming Show component reads AzuraCast's public Schedule endpoint and displays the next returned schedule entry. Standalone Now Playing/Playing Next components consume AzuraCast's own Now Playing data instead of creating or estimating metadata in WordPress.
 
 **Playing Next data flow:** the browser reads the initial state directly from the configured AzuraCast server’s public `/api/nowplaying/{station_shortcode}` endpoint. The Upcoming Show widget likewise reads the public Schedule endpoint. If a direct request fails, the plugin tries its WordPress REST proxy. Real-time updates arrive over AzuraCast's `/api/live/nowplaying/websocket` connection, in the `pub.data.np.playing_next` field. If the WebSocket drops, the plugin refreshes the JSON snapshot while reconnecting. A `playing_next: null` response means AzuraCast currently has no next item to show; it is not treated as an API parsing error. A late REST response cannot overwrite a newer WebSocket publication.
@@ -16,7 +18,7 @@ The public AzuraCast demo's static Now Playing JSON was checked and contains `pl
 
 Automated checks are configured for pushes to `development` and pull requests targeting `development` or `main`:
 - PHP syntax lint and CLI regression scripts on PHP 8.1–8.6. PHP 8.1 is retained for backwards compatibility, not recommended for production. The PHP tests cover station configuration and URL validation, the public API resource allow-list, proxy endpoint construction, cache TTLs, upstream failures, diagnostics privacy.
-- JavaScript syntax checking and Node.js regression tests for all nine Gutenberg block registrations, initial Now Playing JSON, real-time WebSocket updates, an empty Playing Next queue, stale-response ordering, listener counts, Live DJ/AutoDJ states and shared per-station feed lifecycle.
+- JavaScript syntax checking and Node.js regression tests for all ten Gutenberg block registrations, initial Now Playing JSON, real-time WebSocket updates, an empty Playing Next queue, stale-response ordering, listener counts, Live DJ/AutoDJ states and shared per-station feed lifecycle.
 - The official WordPress Plugin Check action runs against a clean installable archive, covering general, security, performance and accessibility checks.
 
 The source has been reviewed against the AzuraCast 0.24.0 OpenAPI schema and public route definitions. CI includes PHP CLI regression tests for station settings and URL validation, API proxy behavior, Gutenberg registration/server-render callbacks and attributes, shortcode output/accessibility attributes, diagnostics privacy. The official WordPress Plugin Check and database integration jobs report their results in GitHub Actions. Source review and CI tests do **not** replace runtime integration tests against the target AzuraCast instance and a staging WordPress site. See [TODO.md](TODO.md) for the remaining checks.
@@ -47,6 +49,16 @@ On cPanel/shared or Managed WordPress, no shell access, Node.js, background work
 In **AzuraCast → Vote Log**, use **Reset track**, **Reset station**, or **Reset all votes**. Expand the appropriate inline reset panel; it identifies the scope and requires typing RESET. Confirmations submit directly via WordPress admin-post with a nonce. The same saved heart color is applied to each enabled player, even if another station supplies custom CSS. Reset permanently deletes historical votes, matching IP windows and track records; it does not alter settings. A station reset covers all stored server URLs for its shortcode. Date/search filters do not limit the reset. Voting and reset acquire the same track lock and writes are transactional. A new vote may arrive after a successful reset. Refresh charts/player to see current state (automatic refresh every 60/30 seconds).
 
 The WordPress player wrapper now uses a compact 4px vertical margin (customize with `--azns-player-spacing`). Player iframe size, overlay and audio controls are unchanged. The embedded AzuraCast page and builder container can have independent padding; confirm actual layout on staging.
+
+## 1.8.0 development candidate
+
+- **Vote Log → Download CSV:** export the selected station, period, artist/title/song ID search and individual-vote/ranking view. Exports are administrator-only, nonce protected, spreadsheet-escaped, UTF-8, and omit IP fingerprints and voter identifiers. Maximum 5,000 rows; narrow the filters if the export exceeds that limit. Individual votes are newest first; rankings are by vote count.
+- **Vote Analytics:** select a station and time period for totals, distinct tracks, activity over time (UTC), station comparisons and Top 10. Historical station shortcodes remain included in the all-stations summary.
+- **IP window cleanup:** schema 3 adds an expiry index. WP-Cron removes at most 500 expired windows per hourly execution, preserving historical vote rows (including their existing salted IP fingerprints) and track metadata. On hosts that disable WP-Cron, arrange a regular WordPress cron runner; delayed cleanup does not extend the voting restriction. No separate worker is required.
+- **Sticky player:** opt in with `[azura_player sticky="yes"]` or the Player Gutenberg block toggle. The existing iframe docks at the bottom when scrolled out of view, retaining its controls and heart without creating another stream. Return player to page dismisses the dock until the original player is visible again. At most one player docks. Full-page navigation still reloads the iframe; builder containers with CSS transforms or overflow require staging checks.
+- **AzuraCast Top Tracks** Gutenberg block: select all enabled stations or a single station, chart period, maximum 1–50 tracks, artwork, vote counts and the period filter.
+
+Native builder integrations and large-volume/real-host testing remain in the development backlog.
 
 ## Gutenberg blocks
 
