@@ -85,6 +85,8 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
             }
             const play=panel.getByRole('button',{name:'Play radio',exact:true});
             await panel.locator('.azns-sticky-icon-play').waitFor();
+            await page.mouse.move(0,0);
+            await page.waitForFunction(()=>getComputedStyle(document.querySelector('.azns-sticky-play')).color==='rgb(98, 249, 161)' && getComputedStyle(document.querySelector('.azns-sticky-play')).backgroundColor==='rgba(0, 0, 0, 0)');
             assert.equal(await play.evaluate(el=>getComputedStyle(el).color),'rgb(98, 249, 161)');
             assert.equal(await play.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
             // Theme rules must not replace the intentional play/pause colors.
