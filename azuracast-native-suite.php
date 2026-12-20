@@ -32,11 +32,13 @@ final class AZNS {
         new AZNS_Likes($this->stations, $this->api);
         new AZNS_Reports($this->stations);
 
-        add_action('wp_enqueue_scripts', function () {
+        // Block themes may render shortcodes before wp_enqueue_scripts fires.
+        // Register handles early; actual enqueue remains conditional on rendering.
+        add_action('init', function () {
             wp_register_style('azns', AZNS_URL . 'assets/css/front.css', [], AZNS_VER . '-' . filemtime(AZNS_DIR . 'assets/css/front.css'));
             wp_register_script('azns-sticky', AZNS_URL . 'assets/js/sticky.js', ['azns'], AZNS_VER . '-' . filemtime(AZNS_DIR . 'assets/js/sticky.js'), true);
             wp_register_script('azns', AZNS_URL . 'assets/js/front.js', [], AZNS_VER . '-' . filemtime(AZNS_DIR . 'assets/js/front.js'), true);
-        });
+        }, 1);
         add_action('rest_api_init', [$this->api, 'routes']);
         add_filter('rest_post_dispatch', [AZNS_API::class, 'rest_cache_headers'], 10, 3);
     }

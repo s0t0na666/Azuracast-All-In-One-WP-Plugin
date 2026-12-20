@@ -105,7 +105,9 @@ rest(a, "likes/charts", {"station": "all", "period": "all"})
 for client in (a, b):
     with client.open(BASE + "/?pagename=azns-cache-fixture", timeout=20) as r:
         page = r.read().decode(errors="replace")
-        assert "azns-like-button" in page and "window.AZNS" in page, "Public player not rendered"
+        assert "Voting cache fixture" in page, "Public fixture page missing"
+        assert "azns-like-button" in page, "Public heart not rendered"
+        assert "window.AZNS" in page, "Public player script configuration missing"
         assert token_a not in page and token_b not in page, "Voting token leaked into cacheable HTML"
         assert not any(c.value in page for jar in (a_cookies,b_cookies) for c in jar if c.name.startswith("azns_voter_")), "Voter ID leaked into HTML"
 print("REST cache headers, separate anonymous sessions and token-free public HTML passed.")
