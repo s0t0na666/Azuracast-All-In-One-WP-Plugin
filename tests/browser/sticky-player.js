@@ -55,6 +55,8 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
                 await inline.waitFor();
                 const inlineBox=await inline.boundingBox();
                 assert.ok(inlineBox.height>=132 && inlineBox.height<=160 && inlineBox.width<=width);
+                assert.deepEqual(await inline.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).backgroundImage,getComputedStyle(el,'::before').content]),['rgba(0, 0, 0, 0)','none','none'],'Full-size native card must be genuinely transparent');
+                assert.equal(await inline.locator('.azns-native-backdrop').count(),0,'Artwork must not paint the card background');
             }
             await panel.waitFor({state:'hidden'});
             await page.waitForFunction(()=>!document.querySelector('.azns-sticky-play').disabled);
@@ -64,7 +66,10 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
             await audio.evaluate(el=>{el.dataset.original='yes'});
             if (native) {
                 assert.equal(await inline.locator('.azns-native-title').textContent(),'Chill-a-Killa (Original Mix)');
-                await inline.getByRole('button',{name:'Play radio',exact:true}).click();
+                const inlinePlay=inline.getByRole('button',{name:'Play radio',exact:true});
+                assert.equal(await inlinePlay.evaluate(el=>getComputedStyle(el).color),'rgb(98, 249, 161)');
+                assert.equal(await inlinePlay.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+                await inlinePlay.click();
                 await page.waitForFunction(()=>document.querySelector('.azns-sticky-panel').classList.contains('azns-sticky-playing'));
                 await inline.getByRole('slider',{name:'Volume'}).fill('0.5');
             }
@@ -80,6 +85,14 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
                 assert.equal(streamLoads,beforeStream,'Native scrolling must not reconnect audio');
                 assert.equal(await audio.evaluate(el=>el.paused),false);
                 assert.equal(await panel.getByRole('slider',{name:'Volume'}).inputValue(),'0.5');
+                await page.mouse.move(0,0);
+                await page.waitForFunction(()=>getComputedStyle(document.querySelector('.azns-native-play')).backgroundColor==='rgb(98, 249, 161)' && getComputedStyle(document.querySelector('.azns-sticky-play')).backgroundColor==='rgb(98, 249, 161)');
+                const inlineGradient=await inline.locator('.azns-native-progress span').evaluate(el=>getComputedStyle(el).backgroundImage);
+                const miniGradient=await panel.locator('.azns-sticky-progress span').evaluate(el=>getComputedStyle(el).backgroundImage);
+                assert.equal(inlineGradient,miniGradient,'Progress styling must use one palette');
+                for (const position of ['0%','28%','55%','82%','100%']) assert.ok(miniGradient.includes(position),'Missing gradient stop '+position);
+                assert.equal(await inline.getByRole('slider',{name:'Volume'}).evaluate(el=>getComputedStyle(el).backgroundImage),await panel.getByRole('slider',{name:'Volume'}).evaluate(el=>getComputedStyle(el).backgroundImage),'Volume fills must match');
+                assert.equal(await inline.getByRole('slider',{name:'Volume'}).evaluate(el=>getComputedStyle(el).accentColor),await panel.getByRole('slider',{name:'Volume'}).evaluate(el=>getComputedStyle(el).accentColor));
                 await panel.getByRole('button',{name:'Pause radio',exact:true}).click();
                 assert.equal(await inline.getByRole('button',{name:'Play radio',exact:true}).count(),1);
             }
@@ -149,6 +162,6 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
             assert.deepEqual(issues,[]);
             await page.close();
         }
-        console.log('Chromium sticky player: iframe fallback and native seamless audio across scroll/return, synchronized inline/sticky volume, votes, station metadata, theme icons and mobile dismissal passed.');
+        console.log('Chromium sticky player: iframe fallback and native seamless audio across scroll/return, transparent native card, shared multicolor progress, transport/volume palette, synchronized votes, station metadata and mobile dismissal passed.');
     } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});
