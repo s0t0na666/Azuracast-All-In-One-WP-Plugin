@@ -15,11 +15,23 @@ AzuraCast 0.24.0 does not provide a dedicated public Player/Next embed, although
 The public AzuraCast demo's static Now Playing JSON was checked and contains `playing_next.song.artist`, `playing_next.song.title`, and `playing_next.song.art`. This confirms the documented data shape, but does **not** replace live testing against the target station.
 
 Automated checks are configured for pushes to `development` and pull requests targeting `development` or `main`:
-- PHP syntax lint and CLI regression scripts on PHP 8.1 and PHP 8.5. The PHP tests cover station configuration and URL validation, the public API resource allow-list, proxy endpoint construction, cache TTLs, upstream failures, diagnostics privacy.
+- PHP syntax lint and CLI regression scripts on PHP 8.1–8.6. PHP 8.1 is retained for backwards compatibility, not recommended for production. The PHP tests cover station configuration and URL validation, the public API resource allow-list, proxy endpoint construction, cache TTLs, upstream failures, diagnostics privacy.
 - JavaScript syntax checking and Node.js regression tests for all nine Gutenberg block registrations, initial Now Playing JSON, real-time WebSocket updates, an empty Playing Next queue, stale-response ordering, listener counts, Live DJ/AutoDJ states and shared per-station feed lifecycle.
 - The official WordPress Plugin Check action runs against a clean installable archive, covering general, security, performance and accessibility checks.
 
-The source has been reviewed against the AzuraCast 0.24.0 OpenAPI schema and public route definitions. CI includes PHP CLI regression tests for station settings and URL validation, API proxy behavior, Gutenberg registration/server-render callbacks and attributes, shortcode output/accessibility attributes, diagnostics privacy. The official WordPress Plugin Check reports no errors for the clean plugin archive. Source review and CI tests do **not** replace runtime integration tests against the target AzuraCast instance and a staging WordPress site. See [TODO.md](TODO.md) for the remaining checks.
+The source has been reviewed against the AzuraCast 0.24.0 OpenAPI schema and public route definitions. CI includes PHP CLI regression tests for station settings and URL validation, API proxy behavior, Gutenberg registration/server-render callbacks and attributes, shortcode output/accessibility attributes, diagnostics privacy. The official WordPress Plugin Check and database integration jobs report their results in GitHub Actions. Source review and CI tests do **not** replace runtime integration tests against the target AzuraCast instance and a staging WordPress site. See [TODO.md](TODO.md) for the remaining checks.
+
+## Hosting compatibility
+
+CI runs disposable WordPress installations with a database user scoped to its own database: PHP 8.3 / MariaDB 10.6, PHP 8.4 / MySQL 5.7, PHP 8.5 / MySQL 8.0, and PHP 8.6 / MySQL 8.4. The integration suite checks activation, schema migration, existing vote history, REST voting and undo, IP windows, charts, admin sorting, and simulated upstream success/failure. These are compatibility test targets, not a certification of any commercial hosting plan. Consult the current Actions results. Use a WordPress release that officially supports the installed PHP version.
+
+On cPanel/shared or Managed WordPress, no shell access, Node.js, background worker or Docker is required by the installed plugin. The WordPress DB user must be allowed to create/alter the plugin's InnoDB tables and perform normal transactional reads/writes. Confirm the following on staging:
+
+- WordPress REST requests, including cookie-bearing GET requests and JSON POST requests, are allowed. Exclude the likes REST routes from any full-page cache/CDN and verify the host preserves their no-store headers.
+- The web server supplies the actual client IP in REMOTE_ADDR; the plugin deliberately does not trust arbitrary forwarded headers. Shared IP addresses share a voting window.
+- Server verification needs working outbound HTTPS/DNS to the configured AzuraCast server; the browser compatibility setting can work when the host blocks that access, but cannot independently authenticate the current track. The listener browser needs direct HTTPS/CORS and WebSocket access for live data.
+- The diagnostics directory is writable and inaccessible over HTTP; on Nginx configure a deny rule or use AZNS_LOG_DIR outside the document root.
+- Validate the exact PHP/WordPress/database versions, host caching, REST/WAF policy and upstream connectivity on the actual plan before deploying. Older EOL database versions are not recommended.
 
 ## Track Likes & Charts (1.7.0 development)
 

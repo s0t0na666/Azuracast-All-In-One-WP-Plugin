@@ -15,12 +15,12 @@ permissions:
 
 jobs:
   php-lint:
-    name: PHP syntax (PHP ${{ matrix.php-version }})
+    name: PHP syntax and regression (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.1', '8.5']
+        php-version: ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6']
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -79,3 +79,54 @@ jobs:
             security
             performance
             accessibility
+
+
+  wordpress-database:
+    name: WordPress integration (PHP ${{ matrix.php-version }}, ${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php-version: '8.3'
+            database: mariadb:10.6
+          - php-version: '8.4'
+            database: mysql:5.7
+          - php-version: '8.5'
+            database: mysql:8.0
+          - php-version: '8.6'
+            database: mysql:8.4
+    services:
+      db:
+        image: ${{ matrix.database }}
+        env:
+          MYSQL_ROOT_PASSWORD: root-ci-only
+          MYSQL_DATABASE: wordpress
+          MYSQL_USER: wpuser
+          MYSQL_PASSWORD: wp-ci-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mysqli, curl, mbstring, zip
+          tools: wp-cli
+          coverage: none
+      - name: Install isolated WordPress with a non-root database user
+        env:
+          DB_PORT: ${{ job.services.db.ports[3306] }}
+        run: |
+          wp core download --path="$RUNNER_TEMP/wp" --quiet
+          wp config create --path="$RUNNER_TEMP/wp" --dbname=wordpress --dbuser=wpuser --dbpass=wp-ci-only --dbhost="127.0.0.1:$DB_PORT" --skip-check
+          wp core install --path="$RUNNER_TEMP/wp" --url=https://wp.example.test --title=CI --admin_user=ciadmin --admin_password=ci-only-password --admin_email=ci@example.test --skip-email
+          bash scripts/build-release.sh "$RUNNER_TEMP/wp-package"
+          wp plugin install "$RUNNER_TEMP"/wp-package/azuracast-native-suite-*.zip --activate --path="$RUNNER_TEMP/wp"
+      - name: Exercise actual WordPress REST callbacks, database migration and admin sorting
+        run: wp eval-file "$GITHUB_WORKSPACE/tests/integration/wordpress-likes.php" --path="$RUNNER_TEMP/wp"

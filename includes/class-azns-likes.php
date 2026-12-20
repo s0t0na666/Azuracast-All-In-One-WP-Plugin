@@ -170,7 +170,7 @@ final class AZNS_Likes {
         $tracks = $wpdb->prefix . 'azns_tracks';
         $votes = $wpdb->prefix . 'azns_votes';
         // WordPress 6.2+ supports %i for SQL identifiers. Keep all user-supplied
-        // values in placeholders and only interpolate the hard-coded ASC/DESC choice.
+        // values and identifiers in placeholders and use fixed ASC/DESC SQL variants.
         $like = '%' . $wpdb->esc_like($search) . '%';
         $cutoff = self::PERIODS[$period] ? gmdate('Y-m-d H:i:s', time() - self::PERIODS[$period]) : '1970-01-01 00:00:00';
         $args = [$votes, $tracks, $station, $station, $search, $like, $like, $like, $cutoff];
@@ -182,9 +182,17 @@ final class AZNS_Likes {
         $pages = max(1, (int) ceil($total / $size)); $page = min($page, $pages);
         $row_args = array_merge($args, [$sorts[$sort], $size, ($page - 1) * $size]);
         if ($view === 'tracks') {
-            $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,COUNT(*) AS vote_count,MAX(v.created_at) AS last_vote FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s GROUP BY t.track_key,t.station,t.artist,t.title ORDER BY %i $direction,t.track_key ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+            if ($direction === 'ASC') {
+                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,COUNT(*) AS vote_count,MAX(v.created_at) AS last_vote FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s GROUP BY t.track_key,t.station,t.artist,t.title ORDER BY %i ASC,t.track_key ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+            } else {
+                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,COUNT(*) AS vote_count,MAX(v.created_at) AS last_vote FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s GROUP BY t.track_key,t.station,t.artist,t.title ORDER BY %i DESC,t.track_key ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+            }
         } else {
-            $rows = $wpdb->get_results($wpdb->prepare("SELECT t.station,t.artist,t.title,v.ip_hash,v.created_at FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s ORDER BY %i $direction,v.track_key ASC,v.voter_hash ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+            if ($direction === 'ASC') {
+                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.station,t.artist,t.title,v.ip_hash,v.created_at FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s ORDER BY %i ASC,v.track_key ASC,v.voter_hash ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+            } else {
+                $rows = $wpdb->get_results($wpdb->prepare("SELECT t.station,t.artist,t.title,v.ip_hash,v.created_at FROM %i v INNER JOIN %i t ON t.track_key=v.track_key WHERE (%s='' OR t.station=%s) AND (%s='' OR t.artist LIKE %s OR t.title LIKE %s OR t.song_id LIKE %s) AND v.created_at >= %s ORDER BY %i DESC,v.track_key ASC,v.voter_hash ASC LIMIT %d OFFSET %d", $row_args), ARRAY_A);
+            }
         }
         $params = ['page'=>'azns-vote-log','view'=>$view,'period'=>$period,'station'=>$station,'s'=>$search,'sort'=>$sort,'order'=>strtolower($direction)];
         $link = static fn($changes) => add_query_arg(array_merge($params, $changes), admin_url('admin.php'));
