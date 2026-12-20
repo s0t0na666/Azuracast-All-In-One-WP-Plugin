@@ -13,7 +13,7 @@ define('AZNS_VER', '1.8.0');
 define('AZNS_DIR', plugin_dir_path(__FILE__));
 define('AZNS_URL', plugin_dir_url(__FILE__));
 
-foreach (['logger', 'stations', 'api', 'likes', 'reports', 'shortcodes', 'blocks', 'admin'] as $file) {
+foreach (['logger', 'stations', 'api', 'likes', 'reports', 'shortcodes', 'blocks', 'builders', 'admin'] as $file) {
     require_once AZNS_DIR . "includes/class-azns-{$file}.php";
 }
 
@@ -27,6 +27,7 @@ final class AZNS {
         $this->api = new AZNS_API($this->stations);
         $shortcodes = new AZNS_Shortcodes($this->stations, $this->api);
         new AZNS_Blocks($this->stations, $shortcodes);
+        new AZNS_Builders($this->stations, $shortcodes);
         new AZNS_Admin($this->stations);
         new AZNS_Likes($this->stations, $this->api);
         new AZNS_Reports($this->stations);

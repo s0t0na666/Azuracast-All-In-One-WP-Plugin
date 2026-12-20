@@ -7,7 +7,7 @@
 - Migrate to schema 3; use a bounded hourly WP-Cron job to remove expired IP windows without deleting historical votes.
 - Add the Top Tracks dynamic Gutenberg block with chart options.
 - Add optional sticky positioning of the existing player iframe; preserve the normal playback and heart controls.
-- Native builder integration and real hosting tests remain pending.
+- Prototype native Elementor, Beaver Builder and Divi 5 modules using one allowlisted station/component renderer; editor preview is static. Real builder and hosting tests remain pending.
 
 ## 1.7.0 — Track Likes & Charts
 

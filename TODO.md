@@ -101,7 +101,8 @@ Older unchecked items above remain a separate backlog, particularly native build
 - [x] Implement export of votes and top-track rankings to CSV (filters, administrator capability/nonce, safe spreadsheet escaping and no raw IP data).
 - [x] Implement dashboard with vote analytics per station and selectable time period.
 - [x] Implement automatic cleanup of expired IP voting windows without deleting historical votes, with bounded batch cleanup appropriate for shared hosting.
-- [ ] Native Elementor, Divi 5 and Beaver Builder elements with reusable station/component controls.
+- [x] Prototype native Elementor, Divi 5 and Beaver Builder elements with reusable station/component controls.
+- [ ] Validate actual installed builder versions (registration, editing, saving, asset delivery, responsive published output, multiple stations and cache behavior). Divi 5 station control uses a shortcode text field; editor previews are static.
 - [x] Implement opt-in sticky positioning of the existing player (one iframe, dismissal, responsive widths).
 - [ ] Verify sticky playback with real streams, theme/builders, and navigation; full page navigation is not persistent.
 - [x] Implement Gutenberg Top Tracks block exposing station, period, limit, artwork, vote counts and filter settings.

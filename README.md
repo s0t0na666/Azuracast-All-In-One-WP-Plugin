@@ -58,7 +58,9 @@ The WordPress player wrapper now uses a compact 4px vertical margin (customize w
 - **Sticky player:** opt in with `[azura_player sticky="yes"]` or the Player Gutenberg block toggle. The existing iframe docks at the bottom when scrolled out of view, retaining its controls and heart without creating another stream. Return player to page dismisses the dock until the original player is visible again. At most one player docks. Full-page navigation still reloads the iframe; builder containers with CSS transforms or overflow require staging checks.
 - **AzuraCast Top Tracks** Gutenberg block: select all enabled stations or a single station, chart period, maximum 1–50 tracks, artwork, vote counts and the period filter.
 
-Native builder integrations and large-volume/real-host testing remain in the development backlog.
+- Experimental native **AzuraCast Radio** widgets/modules for Elementor, Beaver Builder and Divi 5. Pick a component and the saved station (Divi 5 uses the station shortcode), with related history/chart/player options. They reuse the same frontend renderer, and the editing surface intentionally shows a static selection preview to avoid opening streams/extra feeds in edit mode. Test in each actual builder before using in production. Divi 4 receives no native module; use the existing shortcodes.
+
+Real-builder, large-volume and real-host testing remain in the development backlog.
 
 ## Gutenberg blocks
 

@@ -52,10 +52,10 @@ final class AZNS_Reports {
     public static function export_rows($filters) {
         global $wpdb;
         $args = array_merge(self::query_args($filters), [self::EXPORT_LIMIT + 1]);
-        $sql = $filters['view'] === 'tracks'
-            ? 'SELECT t.station,t.song_id,t.artist,t.title,COUNT(*) AS votes,MAX(v.created_at) AS last_vote ' . self::FILTER_SQL . ' GROUP BY t.track_key,t.station,t.song_id,t.artist,t.title ORDER BY votes DESC,t.track_key ASC LIMIT %d'
-            : 'SELECT t.station,t.song_id,t.artist,t.title,v.created_at ' . self::FILTER_SQL . ' ORDER BY v.created_at DESC,v.track_key ASC,v.voter_hash ASC LIMIT %d';
-        return $wpdb->get_results($wpdb->prepare($sql, $args), ARRAY_A);
+        if ($filters['view'] === 'tracks') {
+            return $wpdb->get_results($wpdb->prepare('SELECT t.station,t.song_id,t.artist,t.title,COUNT(*) AS votes,MAX(v.created_at) AS last_vote ' . self::FILTER_SQL . ' GROUP BY t.track_key,t.station,t.song_id,t.artist,t.title ORDER BY votes DESC,t.track_key ASC LIMIT %d', $args), ARRAY_A);
+        }
+        return $wpdb->get_results($wpdb->prepare('SELECT t.station,t.song_id,t.artist,t.title,v.created_at ' . self::FILTER_SQL . ' ORDER BY v.created_at DESC,v.track_key ASC,v.voter_hash ASC LIMIT %d', $args), ARRAY_A);
     }
 
     public static function export_form($filters) {
@@ -175,7 +175,7 @@ final class AZNS_Reports {
         echo '<ul class="azns-report-bars">';
         foreach ($rows as $row) {
             $value = (int)$row['votes'];
-            printf('<li><span>%s</span><progress aria-label="%s" value="%d" max="%d"></progress><strong>%s</strong></li>', esc_html($row[$key]), esc_attr($row[$key]), $value, $max, esc_html(number_format_i18n($value)));
+            printf('<li><span>%s</span><progress aria-label="%s" value="%s" max="%s"></progress><strong>%s</strong></li>', esc_html($row[$key]), esc_attr($row[$key]), esc_attr((string)$value), esc_attr((string)$max), esc_html(number_format_i18n($value)));
         }
         echo '</ul>';
     }
