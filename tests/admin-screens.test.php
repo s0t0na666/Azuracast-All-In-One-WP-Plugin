@@ -93,6 +93,7 @@ $catalog = render_admin([$admin, 'shortcodes']);
 $logs = render_admin([$admin, 'logs']);
 ensure(str_contains($cards, 'name="name[0]" value=""'), 'An empty saved display name was replaced with its shortcode.');
 ensure(str_contains($cards, 'name="css[1]"'), 'Station CSS field no longer submits its original key.');
+ensure(str_contains($cards, 'name="sticky_player"'), 'Sticky player default setting missing.');
 ensure(str_contains($cards, 'value="second" selected'), 'The saved default station was not selected.');
 ensure(substr_count($catalog, 'data-copy-shortcode') === 10, 'The catalog must offer ten copy buttons.');
 foreach ($registered as $tag) ensure(str_contains($catalog, '[' . $tag . ']'), 'Registered shortcode missing from catalog: ' . $tag);

@@ -18,6 +18,7 @@ final class AZNS_Blocks {
         'azns/upcoming-show' => 'azura_upcoming_show',
         'azns/listeners' => 'azura_listeners',
         'azns/broadcast-mode' => 'azura_broadcast_mode',
+        'azns/top-tracks' => 'azura_top_tracks',
     ];
 
     public function __construct($stations, $shortcodes) {
@@ -54,22 +55,29 @@ final class AZNS_Blocks {
         );
 
         foreach (self::BLOCKS as $block_name => $shortcode_tag) {
+            $chart = $block_name === 'azns/top-tracks';
+            $extra = $chart ? [
+                'period' => ['type'=>'string','default'=>'7d'],
+                'showArt' => ['type'=>'boolean','default'=>true],
+                'showVotes' => ['type'=>'boolean','default'=>true],
+                'showFilters' => ['type'=>'boolean','default'=>true],
+            ] : ($block_name === 'azns/player' ? ['sticky'=>['type'=>'boolean','default'=>false]] : []);
             register_block_type($block_name, [
                 'api_version' => 2,
                 'editor_script' => 'azns-blocks-editor',
                 'attributes' => [
                     'station' => [
                         'type' => 'string',
-                        'default' => '',
+                        'default' => $chart ? 'all' : '',
                     ],
                     'limit' => [
                         'type' => 'number',
                         'default' => 10,
                     ],
-                ],
+                ] + $extra,
                 'render_callback' => function ($attributes) use ($shortcode_tag, $block_name) {
                     $attributes = is_array($attributes) ? $attributes : [];
-                    $raw_station = $attributes['station'] ?? '';
+                    $raw_station = $attributes['station'] ?? ($block_name === 'azns/top-tracks' ? 'all' : '');
                     $station = is_scalar($raw_station) ? sanitize_title((string) $raw_station) : '';
                     $raw_limit = $attributes['limit'] ?? 10;
                     $limit = is_numeric($raw_limit) ? (int) $raw_limit : 10;
@@ -80,6 +88,14 @@ final class AZNS_Blocks {
                     ];
                     if ($block_name === 'azns/history') {
                         $render_attributes['native'] = true;
+                    }
+
+                    if ($block_name === 'azns/player') $render_attributes['sticky'] = ($attributes['sticky'] ?? false) === true ? 'yes' : 'no';
+                    if ($block_name === 'azns/top-tracks') {
+                        $render_attributes['period'] = AZNS_Likes::period($attributes['period'] ?? '7d');
+                        foreach (['showArt'=>'show_art','showVotes'=>'show_votes','showFilters'=>'show_filters'] as $block_attr=>$shortcode_attr) {
+                            $render_attributes[$shortcode_attr] = ($attributes[$block_attr] ?? true) === false ? 'no' : 'yes';
+                        }
                     }
 
                     return $this->shortcodes->render($render_attributes, '', $shortcode_tag);

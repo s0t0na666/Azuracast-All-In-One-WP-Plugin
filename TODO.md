@@ -98,12 +98,16 @@ Older unchecked items above remain a separate backlog, particularly native build
 
 ## 1.8.0 — approved feature backlog (after 1.7.0)
 
-- [ ] Export votes and top-track rankings to CSV (filters, administrator capability/nonce, safe spreadsheet escaping and no raw IP data).
-- [ ] Dashboard with vote analytics per station and selectable time period.
-- [ ] Automatically clean expired IP voting windows without deleting historical votes, with bounded batch cleanup appropriate for shared hosting.
-- [ ] Native Elementor, Divi 5 and Beaver Builder elements with reusable station/component controls.
-- [ ] Opt-in sticky mini-player, with responsive controls and playback lifecycle testing.
-- [ ] Gutenberg Top Tracks block exposing station, period, limit, artwork, vote counts and filter settings.
+- [x] Implement export of votes and top-track rankings to CSV (filters, administrator capability/nonce, safe spreadsheet escaping and no raw IP data).
+- [x] Implement dashboard with vote analytics per station and selectable time period.
+- [x] Implement automatic cleanup of expired IP voting windows without deleting historical votes, with bounded batch cleanup appropriate for shared hosting.
+- [x] Prototype native Elementor, Divi 5 and Beaver Builder elements with reusable station/component controls.
+- [ ] Validate actual installed builder versions (registration, editing, saving, asset delivery, responsive published output, multiple stations and cache behavior). Divi 5 station control uses a shortcode text field; editor previews are static.
+- [x] Replace opt-in iframe docking with native compact controls portaled to the viewport, one continuous audio element, rotating record, station dropdown, gradient progress and responsive layout. Native inline public-style card shares the sticky audio element; original iframe remains selectable and retains prior explicit handoff fallback.
+- [ ] Verify sticky playback with real streams, theme/builders, and navigation; full page navigation is not persistent.
+- [x] Implement Gutenberg Top Tracks block exposing station, period, limit, artwork, vote counts and filter settings.
+
+CI and real-host verification are tracked separately from implementation; experimental builder integrations still need real-builder verification. CSV exports are bounded to 5,000 filtered rows, cleanup to 500 windows per hourly execution.
 
 These six proposals were approved by the maintainer for the next version. Keep them separate from the 1.7.0 release.
 

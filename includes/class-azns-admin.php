@@ -34,7 +34,7 @@ final class AZNS_Admin {
     }
 
     public static function navigation($current) {
-        $pages = ['azns'=>['Stations','dashicons-admin-site-alt3'], 'azns-likes'=>['Likes & Charts','dashicons-heart'], 'azns-vote-log'=>['Vote Log','dashicons-chart-bar'], 'azns-shortcodes'=>['Shortcodes','dashicons-shortcode'], 'azns-logs'=>['Diagnostics','dashicons-clipboard']];
+        $pages = ['azns'=>['Stations','dashicons-admin-site-alt3'], 'azns-likes'=>['Likes & Charts','dashicons-heart'], 'azns-vote-log'=>['Vote Log','dashicons-list-view'], 'azns-analytics'=>['Analytics','dashicons-chart-bar'], 'azns-shortcodes'=>['Shortcodes','dashicons-shortcode'], 'azns-logs'=>['Diagnostics','dashicons-clipboard']];
         echo '<nav class="azns-admin-nav" aria-label="AzuraCast Suite">';
         foreach ($pages as $slug => [$label,$icon]) {
             printf('<a href="%s" %s><span class="dashicons %s" aria-hidden="true"></span>%s</a>', esc_url(admin_url('admin.php?page=' . $slug)), $current === $slug ? 'aria-current="page"' : '', esc_attr($icon), esc_html($label));
@@ -117,7 +117,7 @@ final class AZNS_Admin {
         $default_corrected = !in_array($requested_default, $valid, true);
         $default = $default_corrected ? $valid[0] : $requested_default;
 
-        update_option(AZNS_Stations::OPT, ['default' => $default, 'stations' => $rows], false);
+        update_option(AZNS_Stations::OPT, ['default' => $default, 'stations' => $rows, 'sticky_player' => ($posted['sticky_player'] ?? '') === '1'], false);
 
         AZNS_Logger::log('info', 'Settings saved', ['count' => count($rows)]);
         $redirect_args = ['saved' => 1];
@@ -134,6 +134,7 @@ final class AZNS_Admin {
         if (!current_user_can('manage_options')) { return; }
         $rows = $this->stations->all(false);
         $default = $this->stations->get()['shortcode'] ?? '';
+        $settings = get_option(AZNS_Stations::OPT, []);
         $blank = ['shortcode' => '', 'name' => '', 'url' => '', 'theme' => 'dark', 'css' => '', 'art' => true];
         if (!$rows) $rows = [$blank];
         $invalid_shortcode_count = isset($_GET['invalid_shortcode']) ? absint(wp_unslash($_GET['invalid_shortcode'])) : 0;
@@ -167,6 +168,8 @@ final class AZNS_Admin {
                         <?php endforeach; ?>
                     </select>
                     <p class="description">Used by shortcodes and blocks that leave the station unspecified.</p>
+                    <p><label><input type="checkbox" name="sticky_player" value="1" <?php checked(!empty($settings['sticky_player'])); ?>> Enable sticky mini player by default</label></p>
+                    <p class="description">Applies to player shortcodes without a sticky override. Use <code>sticky="no"</code> to disable the mini player, or <code>sticky="yes"</code> to enable it on individual players. Sticky uses a native public-style player for seamless playback. Set <code>player="iframe"</code> to keep the official embed. Builder controls can also enable sticky.</p>
                 </section>
 
                 <div class="azns-admin-section-heading">

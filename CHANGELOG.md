@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0 — native sticky player and analytics
+
+- Harden public REST proxy destination validation, response size, podcast IDs and failure backoff; avoid exposing transport diagnostics to visitors. Bound frontend request times in modern browsers and tolerate malformed track labels.
+- Add nonce- and capability-protected, filtered CSV downloads for vote history and track rankings, with formula protection and no IP/voter identifiers.
+- Add administrator vote analytics with period and station filters, totals, trends and Top 10.
+- Migrate to schema 3; use a bounded hourly WP-Cron job to remove expired IP windows without deleting historical votes.
+- Add the Top Tracks dynamic Gutenberg block with chart options.
+- Add optional native sticky mini player with a station dropdown, spinning album artwork, gradient progress, heart, volume and scoped play/pause icons. Sticky defaults to an inline public-style native player sharing one audio element with the dock, preserving playback while scrolling. The official iframe remains selectable. Native card uses a transparent background, shared sticky transport and volume styling, and an expanded multicolor progress gradient.
+- Prototype native Elementor, Beaver Builder and Divi 5 modules using one allowlisted station/component renderer; editor preview is static. Real builder and hosting tests remain pending.
+
 ## 1.7.0 — Track Likes & Charts
 
 - Apply one saved color to outline and filled hearts on all enabled stations, retaining the live admin preview. Suppress theme/builder button background fills, gradients, shadows and pseudo layers across hover, active, focus and disabled states. Ignore obsolete test-build hover colors.

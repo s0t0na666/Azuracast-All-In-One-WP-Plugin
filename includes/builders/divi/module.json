@@ -1,0 +1,444 @@
+{
+  "name": "azns/radio-component",
+  "d4Shortcode": "azns_divi_radio",
+  "title": "AzuraCast Radio",
+  "titles": "AzuraCast Radio",
+  "category": "module",
+  "moduleClassName": "azns_divi_radio",
+  "moduleOrderClassName": "azns_divi_radio",
+  "attributes": {
+    "module": {
+      "type": "object",
+      "selector": "{{selector}}",
+      "default": {
+        "meta": {
+          "adminLabel": {
+            "desktop": {
+              "value": "AzuraCast Radio"
+            }
+          }
+        }
+      },
+      "settings": {
+        "meta": {
+          "adminLabel": {}
+        },
+        "decoration": {
+          "layout": {},
+          "background": {},
+          "spacing": {},
+          "sizing": {},
+          "border": {}
+        }
+      }
+    },
+    "component": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "azura_player"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 10,
+            "render": true,
+            "attrName": "component.innerContent",
+            "label": "Component",
+            "description": "Select a radio component.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/select",
+              "type": "field",
+              "props": {
+                "options": {
+                  "azura_player": {
+                    "label": "Player"
+                  },
+                  "azura_nowplaying": {
+                    "label": "Now Playing"
+                  },
+                  "azura_next_track": {
+                    "label": "Playing Next"
+                  },
+                  "azura_history": {
+                    "label": "History"
+                  },
+                  "azura_podcasts": {
+                    "label": "Podcasts"
+                  },
+                  "azura_schedule": {
+                    "label": "Schedule"
+                  },
+                  "azura_upcoming_show": {
+                    "label": "Upcoming Show"
+                  },
+                  "azura_listeners": {
+                    "label": "Listener Count"
+                  },
+                  "azura_broadcast_mode": {
+                    "label": "Broadcast Mode"
+                  },
+                  "azura_top_tracks": {
+                    "label": "Top Tracks"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "station": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": ""
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 20,
+            "render": true,
+            "attrName": "station.innerContent",
+            "label": "Station shortcode",
+            "description": "Leave blank for the default station; enter all for Top Tracks.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/text",
+              "type": "field"
+            }
+          }
+        }
+      }
+    },
+    "limit": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "10"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 30,
+            "render": true,
+            "attrName": "limit.innerContent",
+            "label": "Maximum entries",
+            "description": "Enter 1\u201350 for History or Top Tracks.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/text",
+              "type": "field"
+            }
+          }
+        }
+      }
+    },
+    "sticky": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "no"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 40,
+            "render": true,
+            "attrName": "sticky.innerContent",
+            "label": "Sticky on scroll",
+            "description": "Player only.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/select",
+              "type": "field",
+              "props": {
+                "options": {
+                  "yes": {
+                    "label": "Yes"
+                  },
+                  "no": {
+                    "label": "No"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "show_likes": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "yes"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 50,
+            "render": true,
+            "attrName": "show_likes.innerContent",
+            "label": "Show heart",
+            "description": "Player only; voting must be enabled.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/select",
+              "type": "field",
+              "props": {
+                "options": {
+                  "yes": {
+                    "label": "Yes"
+                  },
+                  "no": {
+                    "label": "No"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "period": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "7d"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 60,
+            "render": true,
+            "attrName": "period.innerContent",
+            "label": "Chart period",
+            "description": "Top Tracks only.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/select",
+              "type": "field",
+              "props": {
+                "options": {
+                  "24h": {
+                    "label": "Last 24 hours"
+                  },
+                  "7d": {
+                    "label": "Last 7 days"
+                  },
+                  "30d": {
+                    "label": "Last 30 days"
+                  },
+                  "90d": {
+                    "label": "Last 90 days"
+                  },
+                  "365d": {
+                    "label": "Last year"
+                  },
+                  "all": {
+                    "label": "All time"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "show_art": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "yes"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 70,
+            "render": true,
+            "attrName": "show_art.innerContent",
+            "label": "Show artwork",
+            "description": "Top Tracks only.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/select",
+              "type": "field",
+              "props": {
+                "options": {
+                  "yes": {
+                    "label": "Yes"
+                  },
+                  "no": {
+                    "label": "No"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "show_votes": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "yes"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 80,
+            "render": true,
+            "attrName": "show_votes.innerContent",
+            "label": "Show vote counts",
+            "description": "Top Tracks only.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/select",
+              "type": "field",
+              "props": {
+                "options": {
+                  "yes": {
+                    "label": "Yes"
+                  },
+                  "no": {
+                    "label": "No"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "show_filters": {
+      "type": "object",
+      "default": {
+        "innerContent": {
+          "desktop": {
+            "value": "yes"
+          }
+        }
+      },
+      "settings": {
+        "innerContent": {
+          "groupType": "group-item",
+          "item": {
+            "groupName": "mainContent",
+            "priority": 90,
+            "render": true,
+            "attrName": "show_filters.innerContent",
+            "label": "Show period filter",
+            "description": "Top Tracks only.",
+            "features": {
+              "dynamicContent": false,
+              "responsive": false,
+              "hover": false,
+              "sticky": false
+            },
+            "component": {
+              "name": "divi/select",
+              "type": "field",
+              "props": {
+                "options": {
+                  "yes": {
+                    "label": "Yes"
+                  },
+                  "no": {
+                    "label": "No"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "settings": {
+    "content": "auto",
+    "design": "auto",
+    "advanced": "auto"
+  }
+}

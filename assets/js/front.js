@@ -9,13 +9,16 @@
     };
     const trackLabel = song => {
         if (!song) return 'No track information available';
-        if (song.text) return song.text;
-        const artist = (song.artist || '').trim();
-        const title = (song.title || '').trim();
+        if (typeof song.text === 'string' && song.text) return song.text;
+        const artist = typeof song.artist === 'string' ? song.artist.trim() : '';
+        const title = typeof song.title === 'string' ? song.title.trim() : '';
         if (!artist) return title || 'Unknown track';
         if (!title || title.toLowerCase().includes(artist.toLowerCase())) return title || artist;
         return `${artist} — ${title}`;
     };
+
+    // Bound browser requests too, especially the WordPress fallback on busy hosts.
+    const requestTimeout = ms => typeof AbortSignal === 'undefined' ? undefined : AbortSignal.timeout?.(ms);
 
     function renderTrack(target, row, showArt) {
         target.replaceChildren();
@@ -89,7 +92,7 @@
             }
             const endpoint = config.rest + 'podcast-episodes';
             const url = endpoint + (endpoint.includes('?') ? '&' : '?') + 'podcast_id=' + encodeURIComponent(podcast.id);
-            fetch(url).then(response => {
+            fetch(url, { signal: requestTimeout(20000) }).then(response => {
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 return response.json();
             }).then(items => {
@@ -230,10 +233,10 @@
                 : '/api/nowplaying/' + station;
             return await read(server.origin + basePath + path, {
                 credentials: 'omit',
-                signal: typeof AbortSignal === 'undefined' ? undefined : AbortSignal.timeout?.(5000),
+                signal: requestTimeout(5000),
             });
         } catch {
-            return read(config.rest + resource, { credentials: 'same-origin' });
+            return read(config.rest + resource, { credentials: 'same-origin', signal: requestTimeout(20000) });
         }
     }
 
@@ -443,7 +446,7 @@
     async function likesRequest(url, params = {}, options = {}) {
         const endpoint = new URL(url, window.location.href);
         Object.entries(params).forEach(([key, value]) => endpoint.searchParams.set(key, String(value)));
-        const response = await fetch(endpoint.toString(), { credentials: 'same-origin', cache: 'no-store', ...options });
+        const response = await fetch(endpoint.toString(), { credentials: 'same-origin', cache: 'no-store', signal: requestTimeout(20000), ...options });
         const data = await response.json();
         if (!response.ok) throw new Error(data?.message || 'Voting service unavailable');
         return data;
@@ -677,7 +680,7 @@
 
         const load = async resource => {
             try {
-                const response = await fetch(config.rest + resource, { credentials: 'same-origin' });
+                const response = await fetch(config.rest + resource, { credentials: 'same-origin', signal: requestTimeout(20000) });
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 const data = await response.json();
                 if (!active) return;
@@ -728,6 +731,9 @@
             widget._aznsClose = null;
         };
     }
+
+    // Native opt-in player uses the same connection and vote state as all other widgets.
+    window.AZNSPlayer = { subscribe: subscribeNowPlaying, mountLikes: initLikes };
 
     const start = () => document.querySelectorAll('.azns[data-type]').forEach(widget => {
         if (typeof widget._aznsClose !== 'function') init(widget);

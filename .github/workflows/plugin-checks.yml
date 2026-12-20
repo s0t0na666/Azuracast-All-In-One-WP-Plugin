@@ -53,7 +53,7 @@ jobs:
         run: node --test tests/*.test.js
 
   browser-hover:
-    name: Chromium transparent heart and color preview
+    name: Chromium heart and native sticky player
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +75,7 @@ jobs:
         run: |
           php tests/shortcodes-render.test.php
           node tests/browser/heart-hover.js
+          node tests/browser/sticky-player.js
 
   wordpress-plugin-check:
     name: WordPress Plugin Check

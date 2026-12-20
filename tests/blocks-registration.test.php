@@ -64,6 +64,7 @@ final class AZNS_Test_Block_Shortcodes {
     }
 }
 
+require_once __DIR__ . '/../includes/class-azns-likes.php';
 require_once __DIR__ . '/../includes/class-azns-blocks.php';
 
 function azns_block_assert($condition, $message) {
@@ -87,10 +88,11 @@ $expected = [
     'azns/upcoming-show' => 'azura_upcoming_show',
     'azns/listeners' => 'azura_listeners',
     'azns/broadcast-mode' => 'azura_broadcast_mode',
+    'azns/top-tracks' => 'azura_top_tracks',
 ];
 
 $registered = $GLOBALS['azns_block_test_registered'];
-azns_block_assert(array_keys($registered) === array_keys($expected), 'All nine dynamic Gutenberg blocks must register in the defined order.');
+azns_block_assert(array_keys($registered) === array_keys($expected), 'All ten dynamic Gutenberg blocks must register in the defined order.');
 azns_block_assert(isset($GLOBALS['azns_block_test_scripts']['azns-blocks-editor']), 'The Gutenberg editor bundle must be registered.');
 azns_block_assert(
     $GLOBALS['azns_block_test_scripts']['azns-blocks-editor']['deps'] === ['wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor'],
@@ -115,7 +117,7 @@ foreach ($expected as $block_name => $shortcode_tag) {
     azns_block_assert(($definition['api_version'] ?? null) === 2, 'Each block must use the declared Block API version.');
     azns_block_assert(($definition['editor_script'] ?? '') === 'azns-blocks-editor', 'Each block must use the shared editor script.');
     azns_block_assert(isset($definition['render_callback']) && is_callable($definition['render_callback']), 'Each block must have a dynamic server render callback.');
-    azns_block_assert(($definition['attributes']['station']['default'] ?? null) === '', 'Each block must default to the configured default station.');
+    azns_block_assert(($definition['attributes']['station']['default'] ?? null) === ($block_name === 'azns/top-tracks' ? 'all' : ''), 'Each block must default to the configured default station.');
     azns_block_assert(($definition['attributes']['limit']['default'] ?? null) === 10, 'Each block must declare the default entry limit.');
 
     $rendered = $definition['render_callback']([
@@ -126,7 +128,9 @@ foreach ($expected as $block_name => $shortcode_tag) {
     azns_block_assert($rendered === '<rendered tag="' . $shortcode_tag . '">', 'A block must return output from the matching shortcode renderer.');
     azns_block_assert($call['tag'] === $shortcode_tag, 'A block must delegate to its matching shortcode tag.');
     $expected_attributes = ['station' => 'mugadavanje', 'limit' => 15];
+    if ($block_name === 'azns/player') $expected_attributes['sticky'] = 'no';
     if ($block_name === 'azns/history') $expected_attributes['native'] = true;
+    if ($block_name === 'azns/top-tracks') $expected_attributes += ['period'=>'7d','show_art'=>'yes','show_votes'=>'yes','show_filters'=>'yes'];
     azns_block_assert($call['attributes'] === $expected_attributes, 'Block attributes must pass to the shared shortcode renderer; History must request the native limited renderer.');
 }
 
@@ -151,5 +155,9 @@ azns_block_assert(
     $call['attributes'] === ['station' => 'second_station', 'limit' => 50, 'native' => true],
     'History limits must clamp to the maximum of fifty.'
 );
+
+$registered['azns/top-tracks']['render_callback'](['station'=>'all','period'=>'30d','limit'=>999,'showArt'=>false,'showVotes'=>false,'showFilters'=>false]);
+$call = end($shortcodes->calls);
+azns_block_assert($call['attributes'] === ['station'=>'all','limit'=>50,'period'=>'30d','show_art'=>'no','show_votes'=>'no','show_filters'=>'no'], 'Top Tracks must reuse the renderer with all options.');
 
 echo "Gutenberg registration and server-render tests passed.\n";

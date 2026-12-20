@@ -73,6 +73,22 @@ def submit(form, target=None, invalid=None):
         assert e.code == (403 if invalid=="nonce" else 400 if invalid=="confirm" else 200), f"Unexpected HTTP error {e.code}"
         if invalid is None: raise
 
+parser=Forms()
+parser.feed(get(ADMIN))
+export=next(f for f in parser.forms if f["inputs"].get("action")=="azns_export_votes")
+url=urljoin(BASE,export["action"])
+with opener.open(Request(url,data=urlencode(export["inputs"]).encode()),timeout=20) as r:
+    csv=r.read().decode("utf-8-sig")
+    assert r.headers["Content-Type"].startswith("text/csv") and "HTTP Track A" in csv
+    assert "ip_hash" not in csv and "IP fingerprint" not in csv and "voter_hash" not in csv
+bad=dict(export["inputs"],_wpnonce="invalid")
+try:
+    opener.open(Request(url,data=urlencode(bad).encode()),timeout=20)
+    raise AssertionError("Invalid export nonce accepted")
+except HTTPError as e:
+    assert e.code==403
+analytics=get(BASE+"/wp-admin/admin.php?page=azns-analytics&period=all")
+assert "Votes over time" in analytics and "HTTP Track A" in analytics
 track = choose("track","HTTP Track A")
 submit(track,invalid="nonce")
 submit(track,invalid="confirm")

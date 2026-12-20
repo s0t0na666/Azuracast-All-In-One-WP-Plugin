@@ -4,7 +4,7 @@ WordPress plugin for embedding AzuraCast public pages and displaying radio compo
 
 ## Development status
 
-Current release: [1.7.0](https://github.com/s0t0na666/WP-Azura-shortcode/releases/tag/v1.7.0).
+Version: [1.8.0](https://github.com/s0t0na666/Azuracast-All-In-One-WP-Plugin/releases/tag/v1.8.0).
 
 The plugin uses AzuraCast public-page embeds for the full Player, History shortcode, Podcasts, and Schedule interfaces. The Gutenberg History block is a native WordPress list sourced from AzuraCast's `song_history` data and applies its own display limit. A compact Upcoming Show component reads AzuraCast's public Schedule endpoint and displays the next returned schedule entry. Standalone Now Playing/Playing Next components consume AzuraCast's own Now Playing data instead of creating or estimating metadata in WordPress.
 
@@ -16,7 +16,7 @@ The public AzuraCast demo's static Now Playing JSON was checked and contains `pl
 
 Automated checks are configured for pushes to `development` and pull requests targeting `development` or `main`:
 - PHP syntax lint and CLI regression scripts on PHP 8.1–8.6. PHP 8.1 is retained for backwards compatibility, not recommended for production. The PHP tests cover station configuration and URL validation, the public API resource allow-list, proxy endpoint construction, cache TTLs, upstream failures, diagnostics privacy.
-- JavaScript syntax checking and Node.js regression tests for all nine Gutenberg block registrations, initial Now Playing JSON, real-time WebSocket updates, an empty Playing Next queue, stale-response ordering, listener counts, Live DJ/AutoDJ states and shared per-station feed lifecycle.
+- JavaScript syntax checking and Node.js regression tests for all ten Gutenberg block registrations, initial Now Playing JSON, real-time WebSocket updates, an empty Playing Next queue, stale-response ordering, listener counts, Live DJ/AutoDJ states and shared per-station feed lifecycle.
 - The official WordPress Plugin Check action runs against a clean installable archive, covering general, security, performance and accessibility checks.
 
 The source has been reviewed against the AzuraCast 0.24.0 OpenAPI schema and public route definitions. CI includes PHP CLI regression tests for station settings and URL validation, API proxy behavior, Gutenberg registration/server-render callbacks and attributes, shortcode output/accessibility attributes, diagnostics privacy. The official WordPress Plugin Check and database integration jobs report their results in GitHub Actions. Source review and CI tests do **not** replace runtime integration tests against the target AzuraCast instance and a staging WordPress site. See [TODO.md](TODO.md) for the remaining checks.
@@ -30,6 +30,7 @@ On cPanel/shared or Managed WordPress, no shell access, Node.js, background work
 - WordPress REST requests, including cookie-bearing GET requests and JSON POST requests, are allowed. Exclude the likes REST routes from any full-page cache/CDN and verify the host preserves their no-store headers.
 - The web server supplies the actual client IP in REMOTE_ADDR; the plugin deliberately does not trust arbitrary forwarded headers. Shared IP addresses share a voting window.
 - Server verification needs working outbound HTTPS/DNS to the configured AzuraCast server; the browser compatibility setting can work when the host blocks that access, but cannot independently authenticate the current track. The listener browser needs direct HTTPS/CORS and WebSocket access for live data.
+- Server-side HTTP requests use WordPress safe URL validation, TLS verification, no redirects, a 12-second timeout and a 4 MiB response limit. Fixed station endpoints briefly cache failures (15 seconds) to reduce load during outages. Private/LAN stations and nonstandard ports may require narrowly scoped WordPress HTTP API allowlisting by the administrator; never disable URL validation globally. Browser compatibility remains available for hosts that cannot resolve or reach the station.
 - The diagnostics directory is writable and inaccessible over HTTP; on Nginx configure a deny rule or use AZNS_LOG_DIR outside the document root.
 - Validate the exact PHP/WordPress/database versions, host caching, REST/WAF policy and upstream connectivity on the actual plan before deploying. Older EOL database versions are not recommended.
 
@@ -47,6 +48,18 @@ On cPanel/shared or Managed WordPress, no shell access, Node.js, background work
 In **AzuraCast → Vote Log**, use **Reset track**, **Reset station**, or **Reset all votes**. Expand the appropriate inline reset panel; it identifies the scope and requires typing RESET. Confirmations submit directly via WordPress admin-post with a nonce. The same saved heart color is applied to each enabled player, even if another station supplies custom CSS. Reset permanently deletes historical votes, matching IP windows and track records; it does not alter settings. A station reset covers all stored server URLs for its shortcode. Date/search filters do not limit the reset. Voting and reset acquire the same track lock and writes are transactional. A new vote may arrive after a successful reset. Refresh charts/player to see current state (automatic refresh every 60/30 seconds).
 
 The WordPress player wrapper now uses a compact 4px vertical margin (customize with `--azns-player-spacing`). Player iframe size, overlay and audio controls are unchanged. The embedded AzuraCast page and builder container can have independent padding; confirm actual layout on staging.
+
+## 1.8.0 development candidate
+
+- **Vote Log → Download CSV:** export the selected station, period, artist/title/song ID search and individual-vote/ranking view. Exports are administrator-only, nonce protected, spreadsheet-escaped, UTF-8, and omit IP fingerprints and voter identifiers. Maximum 5,000 rows; narrow the filters if the export exceeds that limit. Individual votes are newest first; rankings are by vote count.
+- **Vote Analytics:** select a station and time period for totals, distinct tracks, activity over time (UTC), station comparisons and Top 10. Historical station shortcodes remain included in the all-stations summary.
+- **IP window cleanup:** schema 3 adds an expiry index. WP-Cron removes at most 500 expired windows per hourly execution, preserving historical vote rows (including their existing salted IP fingerprints) and track metadata. On hosts that disable WP-Cron, arrange a regular WordPress cron runner; delayed cleanup does not extend the voting restriction. No separate worker is required.
+- **Sticky player:** enable in **AzuraCast → Stations → Playback defaults**, or use `[azura_player sticky="yes"]` / the builder Player toggle. Sticky mode defaults to a native public-style card (square artwork, track metadata, transparent background, shared gradient and play/volume colors, like), sharing one HTML5 audio element with the dock. Scrolling in either direction keeps the stream and controls synchronized, including station changes and likes. `[azura_player player="native" sticky="no"]` renders only the native card. `[azura_player player="iframe" sticky="no"]` retains the official embed; `player="iframe" sticky="yes"` keeps the prior separate mini player with explicit playback handoff (no seamless transfer). Old shortcodes with no sticky enabled still use the unchanged iframe. No AzuraCast server modifications or audio proxy required; public Now Playing and HTTPS listen URL must be reachable. Full-page navigation still stops playback. Both players now use the existing `--azns-sticky-*` palette for transport, volume and the multicolor progress gradient; the native card background is transparent. Native text and border overrides remain available via `--azns-native-foreground`, `--azns-native-muted`, and `--azns-native-border`. Actual third-party station/browser playback and exact station custom styling must be checked on staging.
+- **AzuraCast Top Tracks** Gutenberg block: select all enabled stations or a single station, chart period, maximum 1–50 tracks, artwork, vote counts and the period filter.
+
+- Experimental native **AzuraCast Radio** widgets/modules for Elementor, Beaver Builder and Divi 5. Pick a component and the saved station (Divi 5 uses the station shortcode), with related history/chart/player options. They reuse the same frontend renderer, and the editing surface intentionally shows a static selection preview to avoid opening streams/extra feeds in edit mode. Test in each actual builder before using in production. Divi 4 receives no native module; use the existing shortcodes.
+
+Real-builder, large-volume and real-host testing remain in the development backlog.
 
 ## Gutenberg blocks
 
