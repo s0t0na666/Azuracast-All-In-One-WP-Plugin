@@ -7,7 +7,7 @@ final class AZNS_Shortcodes {
     public const CATALOG = [
         'Player & history' => [
             'azura_top_tracks' => ['Top Tracks', 'Rank tracks by listener votes. Supports limit, period and station.'],
-            'azura_player' => ['Player', 'Embed the AzuraCast radio player. Add sticky="yes" for the compact native mini player, or sticky="no" to force the original embed.'],
+            'azura_player' => ['Player', 'Embed the AzuraCast radio player. Add sticky="yes" for an additional compact mini player on scroll, or sticky="no" to disable it.'],
             'azura_history' => ['History', 'Embed recently played tracks. Use the Gutenberg History block for a configurable track limit.'],
         ],
         'Live information' => [
@@ -54,11 +54,6 @@ final class AZNS_Shortcodes {
         $id = 'azns-' . (++$counter) . '-' . wp_generate_password(4, false, false);
         wp_enqueue_style('azns');
 
-        $settings = get_option(AZNS_Stations::OPT, []);
-        if ($type === 'player' && ($attributes['sticky'] === 'yes' || ($attributes['sticky'] === '' && !empty($settings['sticky_player'])))) {
-            return $this->render_sticky($id, $station, $attributes);
-        }
-
         $native_history = ($type === 'history' && in_array($attributes['native'], [true, 1, '1', 'true'], true));
 
         if (in_array($type, ['player', 'history', 'podcasts', 'schedule'], true) && !$native_history) {
@@ -101,6 +96,13 @@ final class AZNS_Shortcodes {
                 if ($station['css'] !== '') $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
             }
             $html .= '</div>';
+            // Preserve the exact public embed markup. Sticky is separate and hidden until scrolling.
+            if ($type === 'player') {
+                $settings = get_option(AZNS_Stations::OPT, []);
+                if ($attributes['sticky'] === 'yes' || ($attributes['sticky'] === '' && !empty($settings['sticky_player']))) {
+                    $html .= $this->render_sticky($id . '-sticky', $id, $station, $attributes);
+                }
+            }
             return $html;
         }
 
@@ -140,7 +142,7 @@ final class AZNS_Shortcodes {
         return $html;
     }
 
-    private function render_sticky($id, $station, $attributes) {
+    private function render_sticky($id, $player_id, $station, $attributes) {
         $options = [];
         $likes_settings = class_exists('AZNS_Likes') ? AZNS_Likes::settings() : [];
         foreach ($this->stations->all() as $item) {
@@ -157,8 +159,8 @@ final class AZNS_Shortcodes {
         $this->register_config($id, ['stations' => $options, 'initial' => $station['shortcode']]);
         wp_enqueue_script('azns-sticky');
         $heart = $likes_settings['color'] ?? '#e54870';
-        $html = '<div id="' . esc_attr($id) . '" class="azns-sticky-anchor"><audio class="azns-sticky-audio" preload="none" hidden></audio>';
-        $html .= '<section class="azns azns-sticky-panel azns-' . esc_attr($station['theme']) . '" aria-label="Radio player" style="--azns-heart:' . esc_attr($heart) . '">';
+        $html = '<div id="' . esc_attr($id) . '" class="azns-sticky-anchor" data-player-id="' . esc_attr($player_id) . '" hidden><audio class="azns-sticky-audio" preload="none" hidden></audio>';
+        $html .= '<section class="azns azns-sticky-panel azns-' . esc_attr($station['theme']) . '" aria-label="Mini radio player" hidden style="--azns-heart:' . esc_attr($heart) . '">';
         $html .= '<div class="azns-sticky-progress" role="progressbar" aria-label="Track progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>';
         $html .= '<div class="azns-sticky-station"><select aria-label="Radio station">';
         foreach ($options as $option) {
@@ -166,12 +168,15 @@ final class AZNS_Shortcodes {
         }
         $html .= '</select></div><div class="azns-sticky-track"><div class="azns-sticky-disc"><img alt="" hidden decoding="async" referrerpolicy="no-referrer"></div>';
         $html .= '<div class="azns-sticky-meta"><strong class="azns-sticky-title">Loading track…</strong><span class="azns-sticky-artist"></span><small class="azns-sticky-time">— / —</small></div></div>';
-        $html .= '<button type="button" class="azns-sticky-play" aria-label="Play radio" disabled><span aria-hidden="true">▶</span></button>';
+        $html .= '<button type="button" class="azns-sticky-play" aria-label="Play radio" disabled style="background:var(--sp-play-bg) !important;color:var(--sp-play-fg) !important;box-shadow:var(--sp-play-shadow) !important;border-color:var(--sp-play-border) !important"><svg class="azns-sticky-glyph" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path class="azns-sticky-icon-play" d="M9 5.5 19 12 9 18.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><g class="azns-sticky-icon-pause" fill="currentColor"><rect x="7" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></g></svg></button>';
         $html .= '<div class="azns-sticky-controls"><div class="azns-sticky-like" hidden><button type="button" class="azns-like-button" aria-label="Like current track" aria-pressed="false" disabled style="background:transparent !important;box-shadow:none !important"><span class="azns-heart" aria-hidden="true" style="color:' . esc_attr($heart) . ' !important;background:transparent !important;box-shadow:none !important">♡</span></button><small class="azns-status azns-like-feedback" role="status"></small></div>';
         $html .= '<label class="azns-sticky-volume"><span aria-hidden="true">♪</span><input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></label><button type="button" class="azns-sticky-dismiss" aria-label="Close mini player" hidden>×</button></div>';
         $html .= '<small class="azns-sticky-status" role="status"></small></section>';
-        if ($station['css'] !== '') $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
-        $html .= '<noscript><a href="' . esc_url(trailingslashit($station['url']) . 'public/' . rawurlencode($station['shortcode'])) . '">Listen to ' . esc_html($station['name']) . '</a></noscript></div>';
+        // When likes are disabled the original iframe has no custom CSS block.
+        if ($station['css'] !== '' && (!class_exists('AZNS_Likes') || !AZNS_Likes::enabled($station) || $attributes['show_likes'] === 'no')) {
+            $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
+        }
+        $html .= '</div>';
         return $html;
     }
 

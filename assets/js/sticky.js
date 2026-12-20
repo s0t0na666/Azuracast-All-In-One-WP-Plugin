@@ -28,36 +28,38 @@
     function undock(p) {
         if (!p.docked) return;
         p.docked = false;
+        // Returning to the public player stops native audio before restoring the iframe.
+        p.stop();
+        p.panel.hidden = true;
         p.panel.classList.remove('azns-sticky-docked');
         p.anchor.append(p.panel);
-        p.anchor.style.minHeight = '';
         p.dismiss.hidden = true;
         colors.forEach(key => p.panel.style.removeProperty('--azns-sticky-' + key));
     }
     function dock(p) {
         if (p.docked) return;
-        const rect = p.anchor.getBoundingClientRect();
+        const rect = p.target.getBoundingClientRect();
         if (!rect.height) return;
-        const styles = getComputedStyle(p.anchor);
-        const values = colors.map(key => [key, styles.getPropertyValue('--azns-sticky-' + key).trim()]);
+        const styles = getComputedStyle(p.target);
+        const values = colors.map(key => [key, styles.getPropertyValue('--azns-sticky-' + key).trim() || (key === 'accent' ? styles.getPropertyValue('--wp--preset--color--primary').trim() : '')]);
         values.forEach(([key,value]) => { if (value) p.panel.style.setProperty('--azns-sticky-' + key, value); });
-        p.anchor.style.minHeight = Math.ceil(rect.height) + 'px';
         p.panel.classList.add('azns-sticky-docked');
         // Move UI only; the audio remains in the original DOM and keeps its connection.
         document.body.append(p.panel);
+        p.panel.hidden = false;
         p.dismiss.hidden = false;
         p.docked = true;
     }
     function update() {
         frame = null;
         for (const [anchor,p] of players) {
-            if (!anchor.isConnected) {
+            if (!anchor.isConnected || !p.target.isConnected) {
                 p.destroy(); p.panel.remove(); players.delete(anchor);
                 if (active === p) active = null;
             }
         }
         const candidates = [...players.values()].filter(p => {
-            const rect = p.anchor.getBoundingClientRect();
+            const rect = p.target.getBoundingClientRect();
             if (rect.bottom > 0 && rect.top < innerHeight && rect.width > 0) p.dismissed = false;
             return rect.width > 0 && rect.height > 0 && rect.bottom <= 0 && !p.dismissed;
         });
@@ -67,9 +69,11 @@
         if (selected) dock(selected);
     }
     function init(anchor, config) {
+        const target = document.getElementById(anchor.dataset.playerId);
+        const embed = target?.querySelector('iframe');
         const panel = anchor.querySelector('.azns-sticky-panel');
         const audio = anchor.querySelector('audio');
-        if (!panel || !audio || !Array.isArray(config.stations) || !config.stations.length) return;
+        if (!embed || !panel || !audio || !Array.isArray(config.stations) || !config.stations.length) return;
         const find = selector => panel.querySelector(selector);
         const select = find('select'), play = find('.azns-sticky-play'), dismiss = find('.azns-sticky-dismiss');
         const like = find('.azns-sticky-like'), volume = find('input[type=range]');
@@ -77,14 +81,15 @@
         const clock = find('.azns-sticky-time'), progress = find('.azns-sticky-progress'), bar = progress.firstElementChild;
         const status = find('.azns-sticky-status');
         let unsubscribe, station, url = '', duration = 0, elapsed = 0, updated = 0, generation = 0;
+        let embedSource = null;
         let error = '', feedStatus = '', waiting = false, playing = false, pendingResume = false;
         const lifecycle = new AbortController();
         const on = (element,event,handler) => element.addEventListener(event,handler,{signal:lifecycle.signal});
-        const p = {anchor,panel,dismiss,docked:false,dismissed:false,wanted:false,stop,destroy};
+        const p = {anchor,target,panel,dismiss,docked:false,dismissed:false,wanted:false,stop,destroy};
         const renderState = () => {
             panel.classList.toggle('azns-sticky-playing', playing);
             play.setAttribute('aria-label', p.wanted ? 'Pause radio' : 'Play radio');
-            play.firstElementChild.textContent = p.wanted ? 'Ⅱ' : '▶';
+            panel.classList.toggle('azns-sticky-wanted', p.wanted);
             play.disabled = !url && !p.wanted;
             status.textContent = error || (waiting ? 'Connecting…' : feedStatus);
         };
@@ -95,14 +100,30 @@
             progress.setAttribute('aria-valuenow', String(Math.round(percent)));
             clock.textContent = duration > 0 ? time(seconds) + ' / ' + time(duration) : (url ? 'LIVE' : '— / —');
         }
-        function stop() {
+        function restoreEmbed() {
+            if (embedSource === null) return;
+            embed.setAttribute('src',embedSource);
+            embedSource = null;
+        }
+        function suspendEmbed() {
+            if (embedSource !== null) return;
+            const src = embed.getAttribute('src');
+            if (!src) return;
+            embedSource = src;
+            // Cross-origin iframe has no playback control API. Only on explicit mini-player
+            // Play, unload its stream; scrolling alone never touches the original iframe.
+            embed.setAttribute('src','about:blank');
+        }
+        function stop(restore = true) {
             generation++; pendingResume = false; p.wanted = false; waiting = false; playing = false;
             audio.pause(); audio.removeAttribute('src'); audio.load();
+            if (restore) restoreEmbed();
             renderState();
         }
         function startAudio() {
             if (!url) return;
             players.forEach(other => { if (other !== p && other.wanted) other.stop(); });
+            suspendEmbed();
             active = p; pendingResume = false; p.wanted = true; waiting = true; playing = false; error = '';
             const token = ++generation;
             audio.src = url;
@@ -115,6 +136,7 @@
         on(audio,'playing', () => { if (p.wanted) { playing = true; waiting = false; renderState(); } });
         on(audio,'waiting', () => { if (p.wanted) { playing = false; waiting = true; renderState(); } });
         on(audio,'pause', () => { playing = false; renderState(); });
+        on(audio,'ended', () => { if (p.wanted) stop(); });
         on(audio,'error', () => {
             if (p.wanted && audio.error) { stop(); error = 'Stream unavailable. Try again.'; renderState(); }
         });
@@ -129,7 +151,7 @@
             const next = config.stations.find(item => item.shortcode === slug);
             if (!next) return;
             const resume = p.wanted;
-            stop(); unsubscribe?.(); like._aznsClose?.();
+            stop(!resume); unsubscribe?.(); like._aznsClose?.();
             station = next; url = ''; error = ''; feedStatus = 'Loading station…';
             title.textContent = 'Loading track…'; artist.textContent = ''; image.hidden = true;
             image.removeAttribute('src'); duration = 0; elapsed = 0; updated = Date.now(); tick();
@@ -166,11 +188,11 @@
         on(dismiss,'click', () => { p.dismissed = true; stop(); undock(p); schedule(); });
         function destroy() {
             stop(); station = null; unsubscribe?.(); like._aznsClose?.(); lifecycle.abort(); clearInterval(timer); undock(p);
-            observer?.unobserve(anchor);
+            observer?.unobserve(target);
         }
         const timer = setInterval(tick,1000);
         players.set(anchor,p);
-        observer?.observe(anchor);
+        observer?.observe(target);
         switchStation(config.initial);
     }
     function scan() {

@@ -169,7 +169,7 @@ final class AZNS_Admin {
                     </select>
                     <p class="description">Used by shortcodes and blocks that leave the station unspecified.</p>
                     <p><label><input type="checkbox" name="sticky_player" value="1" <?php checked(!empty($settings['sticky_player'])); ?>> Enable sticky mini player by default</label></p>
-                    <p class="description">Applies to player shortcodes without a sticky override. Use <code>sticky="no"</code> for the original embed, or <code>sticky="yes"</code> to enable it on individual players. Builder controls can also enable it.</p>
+                    <p class="description">Applies to player shortcodes without a sticky override. Use <code>sticky="no"</code> to disable the mini player, or <code>sticky="yes"</code> to enable it on individual players. The official embed always remains unchanged. Builder controls can also enable it.</p>
                 </section>
 
                 <div class="azns-admin-section-heading">

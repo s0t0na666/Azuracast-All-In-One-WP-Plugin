@@ -18,11 +18,12 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
         for (const width of [1280,390,320]) {
             const page = await browser.newPage({viewport:{width,height:700}});
             const issues=[]; page.on('pageerror',err=>issues.push(err.message));
-            let streamLoads=0, voteStation='', metadataLoads=0;
+            let streamLoads=0, voteStation='', metadataLoads=0, iframeLoads=0;
             const headers={'access-control-allow-origin':'*'};
             await page.route('**/*',async route=>{
                 const url = new URL(route.request().url());
                 if (url.hostname === 'wp.example.test' && url.pathname === '/') return route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'});
+                if (url.pathname.endsWith('/embed')) { iframeLoads++; return route.fulfill({contentType:'text/html',body:'<button>Original public player</button>'}); }
                 if (url.pathname.includes('/api/nowplaying/')) {
                     metadataLoads++;
                     const slug=url.pathname.split('/').at(-1);
@@ -42,24 +43,42 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
             await page.addScriptTag({content:source('assets/js/front.js')});
             await page.addScriptTag({content:source('assets/js/sticky.js')});
             const panel=page.locator('.azns-sticky-panel'), audio=page.locator('audio'), art=panel.locator('img'), heart=panel.locator('.azns-like-button');
-            await panel.getByRole('button',{name:'Play radio',exact:true}).waitFor();
+            const original=page.locator('.azns-player-embed iframe');
+            const originalSrc=await original.getAttribute('src');
+            await page.frameLocator('.azns-player-embed iframe').getByText('Original public player').waitFor();
+            await panel.waitFor({state:'hidden'});
+            assert.equal(await original.count(),1);
+            assert.equal(await original.evaluate(el=>el.getBoundingClientRect().height),150);
             await page.waitForFunction(()=>!document.querySelector('.azns-sticky-play').disabled);
             assert.equal(await panel.locator('.azns-sticky-title').textContent(),'Chill-a-Killa (Original Mix)');
             assert.equal(await metadataLoads,1,'Like and player must share one nowplaying request');
             assert.equal(await panel.evaluate(el=>el.classList.contains('azns-sticky-docked')),false);
             await audio.evaluate(el=>{el.dataset.original='yes'});
-            await panel.getByRole('button',{name:'Play radio',exact:true}).click();
-            await page.waitForFunction(()=>document.querySelector('.azns-sticky-panel').classList.contains('azns-sticky-playing'));
-            assert.equal(await art.evaluate(el=>getComputedStyle(el).animationPlayState),'running');
-            const src=await audio.getAttribute('src'), loads=streamLoads;
+            const beforeScroll=iframeLoads;
             await page.locator('#scroller').evaluate(el=>{el.scrollTop=500});
             await page.locator('body > .azns-sticky-docked').waitFor();
+            assert.equal(await original.getAttribute('src'),originalSrc,'Scroll alone must not change the public iframe');
+            assert.equal(iframeLoads,beforeScroll);
             const box=await panel.boundingBox();
             assert.ok(box.x>=-1 && box.x+box.width<=width+1 && box.y>=0 && box.y+box.height<=701,'Dock must stay in viewport');
+            const play=panel.getByRole('button',{name:'Play radio',exact:true});
+            await panel.locator('.azns-sticky-icon-play').waitFor();
+            assert.equal(await play.evaluate(el=>getComputedStyle(el).color),'rgb(98, 249, 161)');
+            assert.equal(await play.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+            // Theme rules must not replace the intentional play/pause colors.
+            await page.addStyleTag({content:'body button.azns-sticky-play:hover,body button.azns-sticky-play:focus{background:#8f2447!important;color:#8f2447!important;box-shadow:none!important}'});
+            await play.hover();
+            await page.waitForTimeout(220);
+            assert.notEqual(await play.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(143, 36, 71)');
+            await play.click();
+            await page.waitForFunction(()=>document.querySelector('.azns-sticky-panel').classList.contains('azns-sticky-playing'));
+            assert.equal(await original.getAttribute('src'),'about:blank','Explicit native playback suspends public iframe audio');
+            assert.equal(await art.evaluate(el=>getComputedStyle(el).animationPlayState),'running');
+            await panel.locator('.azns-sticky-icon-pause').waitFor();
             assert.equal(await audio.getAttribute('data-original'),'yes');
-            assert.equal(await audio.getAttribute('src'),src);
-            assert.equal(streamLoads,loads,'Dock must not reconnect audio');
             assert.equal(await audio.evaluate(el=>el.paused),false);
+            await page.mouse.move(0,0); await page.waitForTimeout(220);
+            assert.equal(await panel.getByRole('button',{name:'Pause radio',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(98, 249, 161)');
             assert.equal(await panel.evaluate(el=>getComputedStyle(el).getPropertyValue('--sp-accent').trim()),'#62f9a1');
             assert.match(await panel.locator('.azns-sticky-progress span').evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
             await panel.getByRole('slider',{name:'Volume'}).fill('0.37');
@@ -74,6 +93,7 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
             await panel.getByRole('button',{name:'Pause radio',exact:true}).click();
             assert.equal(await art.evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
             assert.equal(await audio.evaluate(el=>el.paused),true);
+            assert.equal(await original.getAttribute('src'),originalSrc);
             await panel.getByRole('button',{name:'Close mini player'}).click();
             await page.locator('body > .azns-sticky-docked').waitFor({state:'detached'});
             await page.locator('#scroller').evaluate(el=>{el.scrollTop=0});
@@ -81,9 +101,16 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
             await page.locator('#scroller').evaluate(el=>{el.scrollTop=500});
             await page.locator('body > .azns-sticky-docked').waitFor();
             assert.equal(await panel.getByRole('button',{name:'Play radio',exact:true}).count(),1);
+            await panel.getByRole('button',{name:'Play radio',exact:true}).click();
+            await page.waitForFunction(()=>document.querySelector('.azns-sticky-panel').classList.contains('azns-sticky-playing'));
+            await page.locator('#scroller').evaluate(el=>{el.scrollTop=0});
+            await panel.waitFor({state:'hidden'});
+            assert.equal(await original.getAttribute('src'),originalSrc);
+            assert.equal(await audio.evaluate(el=>el.paused),true);
+            await page.frameLocator('.azns-player-embed iframe').getByText('Original public player').waitFor();
             assert.deepEqual(issues,[]);
             await page.close();
         }
-        console.log('Chromium sticky player: nested scroll, transformed containers, single audio, real media playback, station switch, heart, volume, gradient, compact mobile layout and dismissal passed.');
+        console.log('Chromium sticky player: unchanged iframe, hidden until scroll, explicit playback handoff, original embed restored, themed play/pause, station switch, heart, volume, gradient and mobile dismissal passed.');
     } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});

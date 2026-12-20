@@ -49,13 +49,13 @@
 .azns-like-feedback{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;margin:0!important;padding:0!important}
 
 /* Opt-in native player. One audio element stays mounted; only its controls dock. */
-.azns-sticky-anchor{display:flow-root;min-width:0}
+.azns-sticky-anchor[hidden]{display:none!important}
 .azns-sticky-panel[hidden],.azns-sticky-panel [hidden],.azns-sticky-audio[hidden]{display:none!important}
 .azns.azns-sticky-panel{
   --sp-bg:var(--azns-sticky-background,var(--bg));--sp-fg:var(--azns-sticky-foreground,var(--fg));
   --sp-muted:var(--azns-sticky-muted,var(--muted));--sp-accent:var(--azns-sticky-accent,var(--wp--preset--color--primary,var(--accent)));
   --sp-end:var(--azns-sticky-accent-end,#54d5df);
-  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"station track track" "play controls controls";
+  position:relative;display:grid;
   align-items:center;gap:10px 16px;padding:16px 14px 12px;margin:4px 0;overflow:hidden;
   background:var(--sp-bg);color:var(--sp-fg);border:1px solid color-mix(in srgb,var(--sp-accent) 32%,transparent);
   font-family:inherit;font-size:13px;line-height:1.35;box-sizing:border-box
@@ -76,8 +76,19 @@
 .azns-sticky-artist,.azns-sticky-time{color:var(--sp-muted);font-size:12px}
 .azns-sticky-time{font-size:11px;font-variant-numeric:tabular-nums}
 .azns-sticky-panel button.azns-sticky-play,.azns-sticky-panel button.azns-sticky-dismiss{appearance:none;display:grid;place-items:center;cursor:pointer;padding:0!important;font:inherit;line-height:1;border-radius:50%;background:transparent!important;color:var(--sp-accent)!important;border:1px solid color-mix(in srgb,var(--sp-accent) 40%,transparent)!important;box-shadow:none!important}
-.azns-sticky-panel button.azns-sticky-play{grid-area:play;justify-self:center;width:48px;height:48px;font-size:20px}
-.azns-sticky-panel.azns-sticky-playing button.azns-sticky-play{background:var(--sp-accent)!important;color:var(--sp-bg)!important;box-shadow:0 0 22px color-mix(in srgb,var(--sp-accent) 55%,transparent)!important}
+.azns-sticky-panel button.azns-sticky-play{
+  --sp-play-bg:transparent;--sp-play-fg:var(--sp-accent);--sp-play-border:color-mix(in srgb,var(--sp-accent) 55%,transparent);--sp-play-shadow:none;
+  grid-area:play;justify-self:center;width:48px;height:48px;min-width:0;min-height:0;flex:none;
+  transition:background-color .18s,color .18s,box-shadow .18s,border-color .18s;
+}
+.azns-sticky-panel button.azns-sticky-play:hover:not(:disabled){--sp-play-bg:color-mix(in srgb,var(--sp-accent) 13%,transparent);--sp-play-border:var(--sp-accent);--sp-play-shadow:0 0 14px color-mix(in srgb,var(--sp-accent) 25%,transparent)}
+.azns-sticky-panel.azns-sticky-wanted button.azns-sticky-play{--sp-play-bg:var(--sp-accent);--sp-play-fg:var(--sp-bg);--sp-play-border:var(--sp-accent);--sp-play-shadow:0 0 19px color-mix(in srgb,var(--sp-accent) 48%,transparent)}
+.azns-sticky-panel.azns-sticky-wanted button.azns-sticky-play:hover:not(:disabled){--sp-play-bg:color-mix(in srgb,var(--sp-accent) 90%,var(--sp-fg));--sp-play-shadow:0 0 23px color-mix(in srgb,var(--sp-accent) 60%,transparent)}
+.azns-sticky-panel .azns-sticky-glyph{display:block;width:24px;height:24px;min-width:24px;min-height:24px;flex:none;pointer-events:none;color:inherit!important;fill:none!important;overflow:visible}
+.azns-sticky-panel .azns-sticky-icon-pause{display:none;fill:currentColor!important;stroke:none!important}
+.azns-sticky-panel .azns-sticky-icon-play{fill:none!important;stroke:currentColor!important}
+.azns-sticky-panel.azns-sticky-wanted .azns-sticky-icon-play{display:none}
+.azns-sticky-panel.azns-sticky-wanted .azns-sticky-icon-pause{display:inline}
 .azns-sticky-panel button.azns-sticky-play:disabled{opacity:.5;cursor:default}
 .azns-sticky-panel button.azns-sticky-dismiss{width:32px;height:32px;border:0!important;color:var(--sp-muted)!important;font-size:21px}
 .azns-sticky-panel button:focus-visible,.azns-sticky-panel select:focus-visible,.azns-sticky-panel input:focus-visible{outline:2px solid var(--sp-accent)!important;outline-offset:3px}
