@@ -117,7 +117,7 @@ final class AZNS_Admin {
         $default_corrected = !in_array($requested_default, $valid, true);
         $default = $default_corrected ? $valid[0] : $requested_default;
 
-        update_option(AZNS_Stations::OPT, ['default' => $default, 'stations' => $rows], false);
+        update_option(AZNS_Stations::OPT, ['default' => $default, 'stations' => $rows, 'sticky_player' => ($posted['sticky_player'] ?? '') === '1'], false);
 
         AZNS_Logger::log('info', 'Settings saved', ['count' => count($rows)]);
         $redirect_args = ['saved' => 1];
@@ -134,6 +134,7 @@ final class AZNS_Admin {
         if (!current_user_can('manage_options')) { return; }
         $rows = $this->stations->all(false);
         $default = $this->stations->get()['shortcode'] ?? '';
+        $settings = get_option(AZNS_Stations::OPT, []);
         $blank = ['shortcode' => '', 'name' => '', 'url' => '', 'theme' => 'dark', 'css' => '', 'art' => true];
         if (!$rows) $rows = [$blank];
         $invalid_shortcode_count = isset($_GET['invalid_shortcode']) ? absint(wp_unslash($_GET['invalid_shortcode'])) : 0;
@@ -167,6 +168,8 @@ final class AZNS_Admin {
                         <?php endforeach; ?>
                     </select>
                     <p class="description">Used by shortcodes and blocks that leave the station unspecified.</p>
+                    <p><label><input type="checkbox" name="sticky_player" value="1" <?php checked(!empty($settings['sticky_player'])); ?>> Enable sticky mini player by default</label></p>
+                    <p class="description">Applies to player shortcodes without a sticky override. Use <code>sticky="no"</code> for the original embed, or <code>sticky="yes"</code> to enable it on individual players. Builder controls can also enable it.</p>
                 </section>
 
                 <div class="azns-admin-section-heading">

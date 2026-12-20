@@ -90,7 +90,7 @@ final class AZNS_Blocks {
                         $render_attributes['native'] = true;
                     }
 
-                    if ($block_name === 'azns/player' && ($attributes['sticky'] ?? false) === true) $render_attributes['sticky'] = 'yes';
+                    if ($block_name === 'azns/player') $render_attributes['sticky'] = ($attributes['sticky'] ?? false) === true ? 'yes' : 'no';
                     if ($block_name === 'azns/top-tracks') {
                         $render_attributes['period'] = AZNS_Likes::period($attributes['period'] ?? '7d');
                         foreach (['showArt'=>'show_art','showVotes'=>'show_votes','showFilters'=>'show_filters'] as $block_attr=>$shortcode_attr) {

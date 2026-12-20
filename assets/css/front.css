@@ -48,9 +48,62 @@
 
 .azns-like-feedback{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;margin:0!important;padding:0!important}
 
-/* Opt-in sticky mode keeps the original iframe mounted and reserves its inline height. */
-.azns-sticky-dismiss[hidden]{display:none!important}
-.azns-sticky-docked>.azns-sticky-panel{position:fixed;z-index:10000;left:50%;transform:translateX(-50%);bottom:env(safe-area-inset-bottom,0px);width:min(680px,100%);max-width:100%;padding:4px 8px 8px;background:#101713;color:#fff;border-radius:12px 12px 0 0;box-shadow:0 -4px 24px #0005;box-sizing:border-box}
-.azns-sticky-docked>.azns-sticky-panel .azns-player-embed{margin:0}
-.azns-sticky-docked>.azns-sticky-panel>.azns-sticky-dismiss{display:block;margin:4px auto 0;padding:5px 12px;background:transparent;color:inherit;border:1px solid currentColor;border-radius:5px;font:inherit;font-size:12px;cursor:pointer}
-.azns-sticky-dismiss:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* Opt-in native player. One audio element stays mounted; only its controls dock. */
+.azns-sticky-anchor{display:flow-root;min-width:0}
+.azns-sticky-panel[hidden],.azns-sticky-panel [hidden],.azns-sticky-audio[hidden]{display:none!important}
+.azns.azns-sticky-panel{
+  --sp-bg:var(--azns-sticky-background,var(--bg));--sp-fg:var(--azns-sticky-foreground,var(--fg));
+  --sp-muted:var(--azns-sticky-muted,var(--muted));--sp-accent:var(--azns-sticky-accent,var(--wp--preset--color--primary,var(--accent)));
+  --sp-end:var(--azns-sticky-accent-end,#54d5df);
+  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"station track track" "play controls controls";
+  align-items:center;gap:10px 16px;padding:16px 14px 12px;margin:4px 0;overflow:hidden;
+  background:var(--sp-bg);color:var(--sp-fg);border:1px solid color-mix(in srgb,var(--sp-accent) 32%,transparent);
+  font-family:inherit;font-size:13px;line-height:1.35;box-sizing:border-box
+}
+.azns-sticky-panel .azns-sticky-progress{position:absolute;inset:0 0 auto;height:4px;background:color-mix(in srgb,var(--sp-accent) 15%,transparent);overflow:hidden}
+.azns-sticky-progress>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--sp-end),var(--sp-accent));box-shadow:0 0 10px var(--sp-accent);border-radius:0 8px 8px 0;transition:width .6s linear}
+.azns-sticky-station{grid-area:station;min-width:0}
+.azns-sticky-station select{appearance:auto;font:inherit;font-weight:600;color:var(--sp-accent);max-width:100%;width:clamp(112px,15vw,180px);padding:7px 10px;border:1px solid color-mix(in srgb,var(--sp-accent) 40%,transparent);border-radius:30px;background:var(--sp-bg);cursor:pointer}
+.azns-sticky-track{grid-area:track;display:flex;align-items:center;gap:12px;min-width:0}
+.azns-sticky-disc{position:relative;display:grid;place-items:center;flex:0 0 76px;width:76px;height:76px;border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle,#202b26 0 2px,#111c17 3px 5px);border:1px solid color-mix(in srgb,var(--sp-accent) 35%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--sp-accent) 20%,transparent)}
+.azns-sticky-disc img{width:100%;height:100%;object-fit:cover;border-radius:50%;animation:azns-record-spin 14s linear infinite;animation-play-state:paused}
+.azns-sticky-disc::after{content:"";position:absolute;width:11%;height:11%;border-radius:50%;background:var(--sp-bg);border:1px solid #ffffff66;pointer-events:none}
+.azns-sticky-playing .azns-sticky-disc img{animation-play-state:running}
+@keyframes azns-record-spin{to{transform:rotate(360deg)}}
+.azns-sticky-meta{display:flex;flex-direction:column;gap:3px;min-width:0}
+.azns-sticky-meta>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0}
+.azns-sticky-title{color:var(--sp-accent);font-size:14px;font-weight:700}
+.azns-sticky-artist,.azns-sticky-time{color:var(--sp-muted);font-size:12px}
+.azns-sticky-time{font-size:11px;font-variant-numeric:tabular-nums}
+.azns-sticky-panel button.azns-sticky-play,.azns-sticky-panel button.azns-sticky-dismiss{appearance:none;display:grid;place-items:center;cursor:pointer;padding:0!important;font:inherit;line-height:1;border-radius:50%;background:transparent!important;color:var(--sp-accent)!important;border:1px solid color-mix(in srgb,var(--sp-accent) 40%,transparent)!important;box-shadow:none!important}
+.azns-sticky-panel button.azns-sticky-play{grid-area:play;justify-self:center;width:48px;height:48px;font-size:20px}
+.azns-sticky-panel.azns-sticky-playing button.azns-sticky-play{background:var(--sp-accent)!important;color:var(--sp-bg)!important;box-shadow:0 0 22px color-mix(in srgb,var(--sp-accent) 55%,transparent)!important}
+.azns-sticky-panel button.azns-sticky-play:disabled{opacity:.5;cursor:default}
+.azns-sticky-panel button.azns-sticky-dismiss{width:32px;height:32px;border:0!important;color:var(--sp-muted)!important;font-size:21px}
+.azns-sticky-panel button:focus-visible,.azns-sticky-panel select:focus-visible,.azns-sticky-panel input:focus-visible{outline:2px solid var(--sp-accent)!important;outline-offset:3px}
+.azns-sticky-panel button::before,.azns-sticky-panel button::after{content:none!important;display:none!important}
+.azns-sticky-controls{grid-area:controls;display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
+.azns-sticky-like{position:relative}
+.azns-sticky-like .azns-like-button{border:0!important;border-radius:50%;background:transparent!important;box-shadow:none!important;width:38px;height:38px}
+.azns-sticky-volume{display:flex;align-items:center;gap:8px;color:var(--sp-accent);min-width:0}
+.azns-sticky-volume input[type=range]{appearance:none;width:clamp(65px,8vw,130px);height:5px;padding:0;margin:0;border:0;border-radius:12px;background:linear-gradient(to right,var(--sp-accent) var(--azns-volume,100%),color-mix(in srgb,var(--sp-accent) 18%,transparent) var(--azns-volume,100%));accent-color:var(--sp-accent);cursor:pointer}
+.azns-sticky-volume input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:var(--sp-accent);border-radius:50%;box-shadow:0 0 9px var(--sp-accent)}
+.azns-sticky-volume input::-moz-range-thumb{width:13px;height:13px;border:0;background:var(--sp-accent);border-radius:50%}
+.azns-sticky-status{grid-column:1/-1;color:var(--sp-muted);font-size:11px}
+.azns-sticky-status:empty{display:none}
+.azns.azns-sticky-panel.azns-sticky-docked{position:fixed!important;inset:auto 0 0!important;z-index:2147483000;width:100%!important;max-width:none!important;margin:0!important;border-radius:0;border-width:1px 0 0;padding:8px 18px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 32px #0006;grid-template-columns:auto minmax(0,1fr) 56px minmax(0,1fr);grid-template-areas:"station track play controls";gap:12px}
+.azns-sticky-docked .azns-sticky-disc{width:64px;height:64px;flex-basis:64px}
+.azns-sticky-docked .azns-sticky-controls{justify-self:end}
+@media(max-width:700px){
+  .azns.azns-sticky-panel.azns-sticky-docked{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"track play controls" "station station station";padding:8px 10px calc(7px + env(safe-area-inset-bottom,0px));gap:6px 9px}
+  .azns-sticky-docked .azns-sticky-disc{width:44px;height:44px;flex-basis:44px}
+  .azns-sticky-docked .azns-sticky-track{gap:8px}
+  .azns-sticky-docked .azns-sticky-station select{width:100%;padding:4px 8px}
+  .azns-sticky-docked button.azns-sticky-play{width:40px;height:40px}
+  .azns-sticky-docked .azns-sticky-controls{gap:4px}
+  .azns-sticky-docked .azns-sticky-volume input{width:58px}
+  .azns-sticky-docked .azns-sticky-volume>span{display:none}
+  .azns-sticky-docked .azns-sticky-like .azns-like-button{width:30px;height:34px}
+}
+@media(max-width:380px){.azns-sticky-docked .azns-sticky-volume input{width:44px}.azns-sticky-docked .azns-sticky-disc{width:38px;height:38px;flex-basis:38px}}
+@media(prefers-reduced-motion:reduce){.azns-sticky-disc img{animation:none!important}.azns-sticky-progress>span{transition:none}}

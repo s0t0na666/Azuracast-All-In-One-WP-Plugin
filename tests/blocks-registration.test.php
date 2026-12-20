@@ -128,6 +128,7 @@ foreach ($expected as $block_name => $shortcode_tag) {
     azns_block_assert($rendered === '<rendered tag="' . $shortcode_tag . '">', 'A block must return output from the matching shortcode renderer.');
     azns_block_assert($call['tag'] === $shortcode_tag, 'A block must delegate to its matching shortcode tag.');
     $expected_attributes = ['station' => 'mugadavanje', 'limit' => 15];
+    if ($block_name === 'azns/player') $expected_attributes['sticky'] = 'no';
     if ($block_name === 'azns/history') $expected_attributes['native'] = true;
     if ($block_name === 'azns/top-tracks') $expected_attributes += ['period'=>'7d','show_art'=>'yes','show_votes'=>'yes','show_filters'=>'yes'];
     azns_block_assert($call['attributes'] === $expected_attributes, 'Block attributes must pass to the shared shortcode renderer; History must request the native limited renderer.');

@@ -70,6 +70,7 @@ final class AZNS_Test_Shortcode_Stations {
         'live_label' => 'In the studio',
     ];
 
+    public function all() { return ['test_station'=>$this->station,'other_station'=>$this->get('other_station')]; }
     public function get($identifier = '') {
         if ($identifier === '' || $identifier === 'test_station') return $this->station;
         if ($identifier === 'other_station') return array_replace($this->station, ['shortcode'=>'other_station','theme'=>'light','css'=>'.azns-heart {color:red !important}']);
@@ -199,10 +200,18 @@ preg_match('~<iframe[^>]*></iframe>~', $player_likes, $likes_iframe);
 azns_shortcode_assert(!empty($plain_iframe[0]) && $plain_iframe[0] === $likes_iframe[0], 'Enabling likes must preserve the original iframe markup, width and height.');
 
 $sticky = $shortcodes->render(['sticky'=>'yes'], '', 'azura_player');
-azns_shortcode_assert(substr_count($sticky,'<iframe') === 1 && str_contains($sticky,'azns-sticky-anchor') && str_contains($sticky,'azns-sticky-dismiss'), 'Sticky mode must keep one iframe and render dismiss control.');
+azns_shortcode_assert(substr_count($sticky,'<audio') === 1 && !str_contains($sticky,'<iframe') && str_contains($sticky,'azns-sticky-anchor') && str_contains($sticky,'azns-sticky-dismiss'), 'Opt-in native player must render exactly one audio and compact controls.');
+$sticky_config = end($GLOBALS['azns_shortcode_test_inline'])[1];
+azns_shortcode_assert(str_contains($sticky,'value="other_station"') && str_contains($sticky_config,'"initial":"test_station"') && str_contains($sticky_config,'"shortcode":"other_station"'), 'Station selector must include configured stations and start on requested station.');
+$GLOBALS['likes_options'][AZNS_Stations::OPT] = ['sticky_player'=>true];
+azns_shortcode_assert(str_contains($shortcodes->render([], '', 'azura_player'), '<audio'), 'Site default must enable native player.');
+azns_shortcode_assert(str_contains($shortcodes->render(['sticky'=>'no'], '', 'azura_player'), '<iframe'), 'Explicit opt-out must retain the official iframe.');
+azns_shortcode_assert(str_contains($shortcodes->render(['sticky'=>'yes','show_likes'=>'no'], '', 'azura_player'), 'azns-sticky-like" hidden'), 'Native player must initially hide heart until enabled for selected station.');
+unset($GLOBALS['likes_options'][AZNS_Stations::OPT]);
 azns_shortcode_assert(!str_contains($player_likes,'azns-sticky-anchor'), 'Sticky mode must be opt-in.');
 // Optional temporary fixture for real-browser regression testing in CI.
 if ($fixture = getenv('AZNS_HOVER_FIXTURE')) {
     file_put_contents($fixture, $player_likes . $other_player);
     file_put_contents($fixture . '.sticky', $sticky);
+    file_put_contents($fixture . '.sticky.config', $sticky_config);
 }

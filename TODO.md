@@ -103,7 +103,7 @@ Older unchecked items above remain a separate backlog, particularly native build
 - [x] Implement automatic cleanup of expired IP voting windows without deleting historical votes, with bounded batch cleanup appropriate for shared hosting.
 - [x] Prototype native Elementor, Divi 5 and Beaver Builder elements with reusable station/component controls.
 - [ ] Validate actual installed builder versions (registration, editing, saving, asset delivery, responsive published output, multiple stations and cache behavior). Divi 5 station control uses a shortcode text field; editor previews are static.
-- [x] Implement opt-in sticky positioning of the existing player (one iframe, dismissal, responsive widths).
+- [x] Replace opt-in iframe docking with native compact controls portaled to the viewport, one continuous audio element, rotating record, station dropdown, gradient progress and responsive layout. Preserve official iframe when disabled.
 - [ ] Verify sticky playback with real streams, theme/builders, and navigation; full page navigation is not persistent.
 - [x] Implement Gutenberg Top Tracks block exposing station, period, limit, artwork, vote counts and filter settings.
 

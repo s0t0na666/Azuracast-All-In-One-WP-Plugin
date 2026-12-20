@@ -729,6 +729,9 @@
         };
     }
 
+    // Native opt-in player uses the same connection and vote state as all other widgets.
+    window.AZNSPlayer = { subscribe: subscribeNowPlaying, mountLikes: initLikes };
+
     const start = () => document.querySelectorAll('.azns[data-type]').forEach(widget => {
         if (typeof widget._aznsClose !== 'function') init(widget);
     });
