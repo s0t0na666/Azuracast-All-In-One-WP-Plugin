@@ -3,6 +3,17 @@ if (!defined('ABSPATH')) { exit; }
 final class AZNS_Stations {
     const OPT = 'azns_settings';
     const DISPLAY_LABELS = ['autodj_label' => 'AutoDJ', 'live_label' => 'Live DJ', 'upcoming_label' => 'Upcoming Show'];
+    const PALETTE = ['accent'=>'#62f9a1','accent-end'=>'#54d5df','background'=>'#091510','foreground'=>'#f1f7f3','muted'=>'#a0aaa7'];
+    /** An omitted color inherits the existing theme palette. */
+    public static function palette($value) {
+        $result = [];
+        foreach (self::PALETTE as $key => $fallback) {
+            $color = is_array($value) ? ($value[$key] ?? '') : '';
+            if (is_string($color) && preg_match('/^#[a-fA-F0-9]{6}$/D', $color)) $result[$key] = strtolower($color);
+        }
+        return $result;
+    }
+
     public static function url($value) {
         if (!is_scalar($value)) return '';
         $value = trim((string) $value);

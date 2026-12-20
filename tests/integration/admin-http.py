@@ -4,6 +4,7 @@ from urllib.request import build_opener, HTTPCookieProcessor, HTTPRedirectHandle
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urljoin
 from http.cookiejar import CookieJar
+import json
 
 BASE = "http://127.0.0.1:8877"
 ADMIN = BASE + "/wp-admin/admin.php?page=azns-vote-log&view=tracks"
@@ -53,6 +54,63 @@ payload += [("azns_likes_settings[enabled]","1"),("azns_likes_settings[stations]
 with opener.open(Request(urljoin(BASE+"/wp-admin/",settings["action"]),data=urlencode(payload).encode()),timeout=20) as response:
     page = response.read().decode(errors="replace")
     assert "#1da5cc" in page and "azns-heart-hover-color" not in page, "Single heart color failed to save"
+
+
+# Exercise actual HTTP response headers, rather than only the PHP callback.
+# Both anonymous visitors use the same IP; only the original cookie can toggle.
+def anonymous():
+    cookies = CookieJar()
+    return build_opener(HTTPCookieProcessor(cookies)), cookies
+
+def rest(client, route, params=None, data=None, token=None, expected=200):
+    url = BASE + "/?" + urlencode({"rest_route": "/azns/v1/" + route, **(params or {})})
+    headers = {"Origin": BASE}
+    if token: headers["X-AZNS-Vote-Token"] = token
+    if data is not None: headers["Content-Type"] = "application/json"
+    req = Request(url, data=json.dumps(data).encode() if data is not None else None, headers=headers)
+    try:
+        response = client.open(req, timeout=20)
+    except HTTPError as e:
+        response = e
+    with response as r:
+        payload = json.loads(r.read())
+        assert r.code == expected, (route, r.code, payload)
+        cache = ",".join(r.headers.get_all("Cache-Control", [])).lower()
+        assert all(directive in cache for directive in ("private", "no-store", "max-age=0")), (route, cache)
+        if route.startswith("likes/"):
+            vary = ",".join(r.headers.get_all("Vary", [])).lower()
+            assert "cookie" in vary, (route, vary)
+        assert r.headers.get("Expires"), (route, "Missing Expires")
+        return payload
+
+a, a_cookies = anonymous()
+b, b_cookies = anonymous()
+token_a = rest(a, "likes/session")["token"]
+token_b = rest(b, "likes/session")["token"]
+assert token_a != token_b and rest(a, "likes/session")["token"] == token_a
+assert any(c.name.startswith("azns_voter_") and c.has_nonstandard_attr("HttpOnly") for c in a_cookies)
+query = {"station": "ci_radio", "song": "cache_fixture"}
+vote = {**query, "liked": True, "track": {"id": "cache_fixture", "artist": "Cache CI", "title": "Cache track", "art": ""}}
+assert rest(a, "likes/state", query)["votes"] == 0
+assert rest(a, "likes/vote", data=vote, token=token_a)["votes"] == 1
+assert rest(a, "likes/state", query)["can_toggle"] is True
+state_b = rest(b, "likes/state", query)
+assert state_b["votes"] == 1 and state_b["can_toggle"] is False
+rest(b, "likes/vote", data={**vote, "liked": False}, token=token_a, expected=403)
+assert rest(a, "likes/vote", data={**vote, "liked": False}, token=token_a)["votes"] == 0
+assert rest(b, "likes/state", query)["liked"] is False
+rest(a, "likes/state", {"station": "unknown", "song": "cache_fixture"}, expected=400)
+rest(a, "station/unknown/nowplaying", expected=404)
+rest(a, "likes/charts", {"station": "all", "period": "all"})
+for client in (a, b):
+    with client.open(BASE + "/?pagename=azns-cache-fixture", timeout=20) as r:
+        page = r.read().decode(errors="replace")
+        assert "Voting cache fixture" in page, "Public fixture page missing"
+        assert "azns-like-button" in page, "Public heart not rendered"
+        assert "window.AZNS" in page, "Public player script configuration missing"
+        assert token_a not in page and token_b not in page, "Voting token leaked into cacheable HTML"
+        assert not any(c.value in page for jar in (a_cookies,b_cookies) for c in jar if c.name.startswith("azns_voter_")), "Voter ID leaked into HTML"
+print("REST cache headers, separate anonymous sessions and token-free public HTML passed.")
 
 def choose(scope, title=None):
     forms, page = forms_and_page()

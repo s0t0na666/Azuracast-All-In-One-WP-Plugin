@@ -17,6 +17,9 @@ if (($args[0] ?? '') === 'assert-empty') {
     }
     return;
 }
+// A cacheable public page must not contain any visitor-specific voting secret.
+$page_id = wp_insert_post(['post_type'=>'page','post_status'=>'publish','post_name'=>'azns-cache-fixture','post_title'=>'Voting cache fixture','post_content'=>'<!-- wp:shortcode -->[azura_player station="ci_radio"]<!-- /wp:shortcode -->'], true);
+if (is_wp_error($page_id) || !$page_id) throw new RuntimeException('Public page fixture failed.');
 // Simulate the previous test build storing a hover color. It must disappear after saving.
 update_option(AZNS_Likes::OPT, array_merge(AZNS_Likes::settings(), ['hover_color'=>'#8f2447']));
 foreach (['ci_radio'=>['HTTP Track A','HTTP Track B'],'second'=>['HTTP Track C','HTTP Track D']] as $code=>$titles) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.0 — player experience and advanced charts
+
+- Add browser-persisted native station/volume, Media Session actions and bounded audio retries; shared native playback ownership.
+- Add inherited/custom sticky palette and live admin preview.
+- Add previous calendar periods, rank movement and artist/combined track charts with compact/bar styles and Gutenberg controls.
+- Add administrator settings JSON backup/restore and no-store REST response guard.
+- Hide legacy aliases from public shortcode catalog while retaining compatibility.
+- Register assets before block-theme rendering; protect live REST routes with the LiteSpeed Cache no-cache hook and test anonymous session isolation over HTTP.
+
 ## 1.8.0 — native sticky player and analytics
 
 - Harden public REST proxy destination validation, response size, podcast IDs and failure backoff; avoid exposing transport diagnostics to visitors. Bound frontend request times in modern browsers and tolerate malformed track labels.

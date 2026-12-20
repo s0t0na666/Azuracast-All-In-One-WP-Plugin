@@ -96,7 +96,8 @@ ensure(str_contains($cards, 'name="css[1]"'), 'Station CSS field no longer submi
 ensure(str_contains($cards, 'name="sticky_player"'), 'Sticky player default setting missing.');
 ensure(str_contains($cards, 'value="second" selected'), 'The saved default station was not selected.');
 ensure(substr_count($catalog, 'data-copy-shortcode') === 10, 'The catalog must offer ten copy buttons.');
-foreach ($registered as $tag) ensure(str_contains($catalog, '[' . $tag . ']'), 'Registered shortcode missing from catalog: ' . $tag);
+foreach ($registered as $tag) ensure(str_contains($catalog, '[' . $tag . ']') !== in_array($tag, AZNS_Shortcodes::LEGACY_TAGS, true), 'Only canonical shortcodes belong in the catalog: ' . $tag);
+ensure(str_contains($cards,'azns-sticky-preview'),'Sticky appearance preview missing.');
 ensure(str_contains($logs, 'name="confirm_clear" value="1" required'), 'Clearing logs must require explicit confirmation.');
 ensure(str_contains($logs, 'Sample &lt;entry&gt;'), 'Log text must be escaped.');
 $allowed = false;

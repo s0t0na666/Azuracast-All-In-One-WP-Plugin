@@ -131,6 +131,14 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
                 assert.equal(await inline.getByRole('slider',{name:'Volume'}).inputValue(),'0.37');
             }
             assert.equal(await audio.evaluate(el=>el.volume),.37);
+            if (native && width===1280) {
+                assert.equal(await page.evaluate(()=>navigator.mediaSession?.metadata?.title),'Second station track');
+                assert.equal(await page.evaluate(()=>navigator.mediaSession?.playbackState),'playing');
+                const reconnectLoads=streamLoads;
+                await audio.evaluate(el=>el.dispatchEvent(new Event('ended')));
+                await page.waitForFunction(()=>document.querySelector('.azns-sticky-panel').classList.contains('azns-sticky-playing'));
+                assert.ok(streamLoads>reconnectLoads,'Interrupted live stream must reconnect');
+            }
             if (process.env.AZNS_STICKY_SCREENSHOT && width===1280) await page.screenshot({path:process.env.AZNS_STICKY_SCREENSHOT});
             await panel.getByRole('button',{name:'Pause radio',exact:true}).click();
             assert.equal(await art.evaluate(el=>getComputedStyle(el).animationPlayState),'paused');
@@ -158,6 +166,14 @@ const artwork = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
                 assert.equal(await original.getAttribute('src'),originalSrc);
                 assert.equal(await audio.evaluate(el=>el.paused),true);
                 await page.frameLocator('.azns-player-embed iframe').getByText('Original public player').waitFor();
+            }
+            if (native && width===1280) {
+                // Reinitialize in the same document, as after history restoration,
+                // and verify a saved selection/zero-autoplay.
+                await page.evaluate(()=>{window.dispatchEvent(new PageTransitionEvent('pagehide'));window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+                await page.waitForFunction(()=>document.querySelector('.azns-native-title').textContent==='Second station track');
+                assert.equal(await inline.getByRole('slider',{name:'Volume'}).inputValue(),'0.37');
+                assert.equal(await audio.evaluate(el=>el.paused),true,'Remembering station must not autoplay');
             }
             assert.deepEqual(issues,[]);
             await page.close();

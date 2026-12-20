@@ -279,3 +279,11 @@
 .azns-report-bars li{display:grid;grid-template-columns:minmax(6rem,1fr) minmax(3rem,1fr) auto;align-items:center;gap:10px;margin:0;overflow-wrap:anywhere}
 .azns-report-bars progress{width:100%;height:12px;accent-color:#2271b1}
 .azns-report-bars strong{font-variant-numeric:tabular-nums}
+
+/* A compact illustrative preview; actual appearance inherits the chosen site theme. */
+.azns-sticky-preview{position:relative;margin-top:16px;display:flex;align-items:center;gap:12px;padding:14px;overflow:hidden;border-radius:8px;background:var(--preview-background,#091510);color:var(--preview-foreground,#f1f7f3);border:1px solid var(--preview-accent,#62f9a1)}
+.azns-preview-progress{position:absolute;top:0;left:0;width:65%;height:4px;background:linear-gradient(90deg,#7289ff,var(--preview-accent-end,#54d5df),var(--preview-accent,#62f9a1),#c9ffa3)}
+.azns-preview-disc{width:46px;height:46px;flex:none;border-radius:50%;background:repeating-radial-gradient(circle,#49504c 0 2px,#161e19 3px 5px)}
+.azns-preview-track{min-width:0;flex:1;display:grid}.azns-preview-track strong{color:var(--preview-accent,#62f9a1)}.azns-preview-track small{color:var(--preview-muted,#a0aaa7)}
+.azns-preview-play{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--preview-accent,#62f9a1);color:var(--preview-background,#091510)}
+.azns-preview-volume{width:70px;height:5px;border-radius:4px;background:var(--preview-accent,#62f9a1)}

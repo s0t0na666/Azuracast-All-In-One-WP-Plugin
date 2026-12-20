@@ -119,3 +119,22 @@ These six proposals were approved by the maintainer for the next version. Keep t
 - Keep station URLs and shortcodes configurable per station; do not hardcode Mugadavanje-specific values.
 - The plugin diagnostic log directory is `wp-content/uploads/azuracast-logs/`. This is not the AzuraCast server log, cPanel error log, Apache access log or WordPress `debug.log`.
 - Apache/LiteSpeed protection uses `.htaccess`; IIS uses `web.config`; Nginx needs a server-level deny rule because it does not read `.htaccess`.
+
+
+## 1.9.0 — approved scope
+- [x] Remember native player station and volume locally; no autoplay on page load.
+- [x] Native Media Session controls and metadata; graceful browser fallback.
+- [x] Bounded automatic stream reconnect; cancel on explicit pause, close or station change.
+- [x] One active native stream per page (including multiple native player shortcodes).
+- [x] Optional sticky appearance controls with live admin preview; unchanged default design.
+- [x] Chart movement compared to previous equivalent period.
+- [x] Previous completed week/month periods.
+- [x] Artist ranking, combined multi-station track ranking and additional chart styles.
+- [x] Administrator settings JSON export/import (no votes, tokens, logs or cookie data).
+- [x] Cache-control headers, LiteSpeed opt-out and configuration guidance.
+- [x] Add actual HTTP integration coverage for REST cache headers (including failures), separate anonymous voting sessions, token rejection and token-free public player markup.
+- [ ] Actual cache plugin tests on staging (WP Rocket, LiteSpeed Cache, W3 Total Cache); real mobile OS Media Session controls still need device validation.
+- [x] Remove legacy aliases from admin catalog; retain hidden compatibility.
+- [ ] Verify existing WordPress content before unregistering legacy aliases.
+
+Not selected: persistent playback across full page navigation, new native Track History, optional diagnostics, high-volume chart caching, load benchmarking, and log privacy server tests. Existing builder integration verification remains a separate backlog.

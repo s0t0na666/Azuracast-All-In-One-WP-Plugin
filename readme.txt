@@ -4,7 +4,7 @@ Tags: azuracast, radio, player, streaming, shortcode
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 License: GPL-2.0-or-later
 
 Embeds AzuraCast public pages and provides WordPress components for now playing, Playing Next, playback history, podcasts and schedule.
@@ -17,6 +17,10 @@ Public AzuraCast pages are embedded for the player, playback history, podcasts a
 
 Stations are configured in the plugin settings and stored in the `azns_settings` WordPress option. The plugin does not require a station to be hardcoded into the source.
 
+== 1.9.0 ==
+
+Native player remembers station and volume, supports Media Session where available, reconnects with bounded retries, and allows only one native stream per page. Customize the sticky palette with a preview. Charts support previous completed calendar periods, rank movement, artist and combined rankings, compact and bar styles. Settings JSON export/import excludes voting history. Live REST responses are not cacheable; exclude plugin routes from host/CDN caches. Real mobile OS and cache plugin configurations still require environment-specific verification.
+
 == 1.8.0 ==
 
 Admin CSV exports and Vote Analytics, bounded hourly cleanup of expired IP voting windows (historical likes retained), Top Tracks Gutenberg block and opt-in sticky player. Enable seamless native sticky playback in Stations or [azura_player sticky="yes"]. The public-style inline player shares one audio element with the rotating-record mini player. Use player="iframe" to retain the official embed or sticky="no" to disable the dock. Sticky playback does not persist across full page navigation. CSV is limited to 5,000 filtered rows and excludes voter/IP identifiers. Experimental native Elementor, Beaver Builder and Divi 5 controls are available in this version; real-builder testing is pending.
@@ -26,7 +30,7 @@ Enable voting under AzuraCast > Track Likes & Charts and select stations. The ex
 
 [azura_top_tracks station="all" limit="10" period="7d" show_filters="yes"]
 
-Periods: 24h, 7d, 30d, 90d, 365d, all. Limit: 1–50. Select a configured station instead of all; station-specific chart entries remain separate. Options: show_art, show_votes, show_filters (yes/no), theme (light/dark).
+Periods: 24h, 7d, 30d, 90d, 365d, last-week, last-month, all. Limit: 1–50. Select a configured station instead of all; station-specific chart entries remain separate. Options: show_art, show_votes, show_filters (yes/no), theme (light/dark).
 
 Votes are stored in per-site WordPress tables. One vote per IP address, station and song.id in a rolling 24-hour window for all visitors; unlike/re-like preserves the original timestamp. Historical votes remain in charts. A pseudonymous cookie and salted IP fingerprint are used, not the raw IP address. The Vote Log admin screen provides sortable history and track rankings. Server verified mode requires WordPress to reach the configured AzuraCast API. If it cannot, administrators can opt into Browser compatibility mode, which uses unverified browser metadata; duplicate-vote protection remains, but authenticity cannot be guaranteed. Only the heart is shown on the player; counts remain available in charts.
 

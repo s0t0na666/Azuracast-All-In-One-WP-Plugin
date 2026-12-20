@@ -162,3 +162,9 @@
 .azns-native-status:empty{display:none}
 @media(max-width:380px){.azns.azns-native-player{grid-template-columns:80px minmax(0,1fr);grid-template-rows:80px 30px;column-gap:10px;min-height:132px;padding:8px 10px}.azns-native-art{width:80px;height:80px}.azns-native-title{font-size:14px}.azns-native-volume{width:min(100%,120px)}.azns-native-status{max-width:calc(100% - 190px)}}
 @media(prefers-reduced-motion:reduce){.azns-native-progress>span{transition:none}}
+
+.azns-chart-movement{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85em}
+.azns-chart-compact .azns-chart-row{gap:6px;padding-block:4px}.azns-chart-compact .azns-art{width:30px;height:30px}
+.azns-chart-bars .azns-chart-row{position:relative;padding-bottom:12px}
+.azns-chart-meter{position:absolute;bottom:3px;left:0;right:0;height:3px;border-radius:5px;background:color-mix(in srgb,var(--accent) 15%,transparent);overflow:hidden}
+.azns-chart-meter>span{display:block;height:100%;background:var(--accent);border-radius:5px}
