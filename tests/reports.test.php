@@ -12,7 +12,7 @@ foreach (['=1+1','+1','-foo','@foo',"  =SUM(A1)", "\tformula","\rformula","＝1"
 }
 foreach (['Artist','Track name','1','2026-12-20 10:00:00','a=b'] as $value) verify(AZNS_Reports::csv_cell($value) === $value,'Ordinary cell changed');
 $f=AZNS_Reports::filters(['view'=>'tracks','period'=>'30d','station'=>'Station_1','s'=>'Artist']);
-verify($f === ['view'=>'tracks','period'=>'30d','station'=>'station_1','s'=>'Artist'],'Filter normalization failed');
+verify($f === ['view'=>'tracks','station'=>'station_1','period'=>'30d','s'=>'Artist'],'Filter normalization failed');
 $f=AZNS_Reports::filters(['view'=>[],'period'=>[],'station'=>[],'s'=>[]]);
 verify($f === ['view'=>'votes','station'=>'','period'=>'all','s'=>''],'Malformed filters must safely default');
 class ReportDatabase {
