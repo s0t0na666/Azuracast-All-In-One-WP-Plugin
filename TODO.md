@@ -132,7 +132,8 @@ These six proposals were approved by the maintainer for the next version. Keep t
 - [x] Artist ranking, combined multi-station track ranking and additional chart styles.
 - [x] Administrator settings JSON export/import (no votes, tokens, logs or cookie data).
 - [x] Cache-control headers and configuration guidance.
-- [ ] Actual cache plugin tests on staging.
+- [x] Add actual HTTP integration coverage for REST cache headers (including failures), separate anonymous voting sessions, token rejection and token-free public player markup.
+- [ ] Actual cache plugin tests on staging (WP Rocket, LiteSpeed Cache, W3 Total Cache); real mobile OS Media Session controls still need device validation.
 - [x] Remove legacy aliases from admin catalog; retain hidden compatibility.
 - [ ] Verify existing WordPress content before unregistering legacy aliases.
 
