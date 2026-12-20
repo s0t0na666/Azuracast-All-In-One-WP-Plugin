@@ -148,3 +148,14 @@ jobs:
           wait "$first"
           wait "$second"
           worker assert-reset
+      - name: Exercise authenticated HTTP admin reset forms
+        run: |
+          wp eval-file "$GITHUB_WORKSPACE/tests/integration/admin-http-fixture.php" --path="$RUNNER_TEMP/wp"
+          wp option update home http://127.0.0.1:8877 --path="$RUNNER_TEMP/wp"
+          wp option update siteurl http://127.0.0.1:8877 --path="$RUNNER_TEMP/wp"
+          php -S 127.0.0.1:8877 -t "$RUNNER_TEMP/wp" > "$RUNNER_TEMP/wp-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..60}; do if curl -fsS http://127.0.0.1:8877/wp-login.php >/dev/null; then break; fi; sleep .2; done
+          python3 "$GITHUB_WORKSPACE/tests/integration/admin-http.py"
+          wp eval-file "$GITHUB_WORKSPACE/tests/integration/admin-http-fixture.php" assert-empty --path="$RUNNER_TEMP/wp"

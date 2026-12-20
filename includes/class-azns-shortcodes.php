@@ -92,7 +92,7 @@ final class AZNS_Shortcodes {
                 $this->register_config($id, $config);
                 // The heart overlays the unmodified, full-width iframe without participating in its layout.
                 $html = str_replace('class="azns azns-player-embed"', 'class="azns azns-player-embed azns-player-likes azns-' . esc_attr($station['theme']) . ' azns-like-' . esc_attr($s['position']) . '" data-type="likes" style="--azns-heart:' . esc_attr($s['color']) . '"', $html);
-                $html .= '<div class="azns-like-slot"><button type="button" class="azns-like-button" aria-label="Like current track" aria-pressed="false" disabled><span class="azns-heart" aria-hidden="true">♡</span></button><small class="azns-status azns-like-feedback" role="status">Loading track…</small></div>';
+                $html .= '<div class="azns-like-slot"><button type="button" class="azns-like-button" aria-label="Like current track" aria-pressed="false" disabled><span class="azns-heart" aria-hidden="true" style="color:' . esc_attr($s['color']) . ' !important">♡</span></button><small class="azns-status azns-like-feedback" role="status">Loading track…</small></div>';
                 if ($station['css'] !== '') $html .= '<style>' . wp_strip_all_tags($station['css']) . '</style>';
             }
             $html .= '</div>';

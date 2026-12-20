@@ -10,6 +10,7 @@ final class AZNS_Likes {
     const PERIODS = ['24h' => 86400, '7d' => 604800, '30d' => 2592000, '90d' => 7776000, '365d' => 31536000, 'all' => 0];
     private $stations;
     private $api;
+    private $screens = [];
 
     public function __construct($stations, $api) {
         $this->stations = $stations;
@@ -17,6 +18,7 @@ final class AZNS_Likes {
         add_action('init', [self::class, 'install']);
         add_action('rest_api_init', [$this, 'routes']);
         add_action('admin_menu', [$this, 'menu']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue']);
         add_action('admin_init', [$this, 'register_settings']);
         add_action('admin_post_azns_reset_votes', [$this, 'handle_reset']);
     }
@@ -28,6 +30,8 @@ final class AZNS_Likes {
 
     public static function sanitize($value) {
         $value = is_array($value) ? $value : [];
+        $color = sanitize_hex_color(is_string($value['color'] ?? null) ? $value['color'] : '') ?: '#e54870';
+        if (strlen($color) === 4) $color = '#' . $color[1] . $color[1] . $color[2] . $color[2] . $color[3] . $color[3];
         return [
             'enabled' => !empty($value['enabled']),
             'stations' => array_values(array_unique(array_filter(array_map(
@@ -35,7 +39,7 @@ final class AZNS_Likes {
                 is_array($value['stations'] ?? null) ? $value['stations'] : []
             )))),
             'verification' => ($value['verification'] ?? '') === 'browser' ? 'browser' : 'server',
-            'color' => sanitize_hex_color(is_string($value['color'] ?? null) ? $value['color'] : '') ?: '#e54870',
+            'color' => $color,
             'position' => ($value['position'] ?? '') === 'bottom' ? 'bottom' : 'top',
         ];
     }
@@ -110,8 +114,12 @@ final class AZNS_Likes {
     }
 
     public function menu() {
-        add_submenu_page('azns', 'Track Likes & Charts', 'Track Likes & Charts', 'manage_options', 'azns-likes', [$this, 'page']);
-        add_submenu_page('azns', 'Vote Log', 'Vote Log', 'manage_options', 'azns-vote-log', [$this, 'log_page']);
+        $this->screens[] = add_submenu_page('azns', 'Track Likes & Charts', 'Track Likes & Charts', 'manage_options', 'azns-likes', [$this, 'page']);
+        $this->screens[] = add_submenu_page('azns', 'Vote Log', 'Vote Log', 'manage_options', 'azns-vote-log', [$this, 'log_page']);
+    }
+
+    public function enqueue($screen) {
+        if (in_array($screen, $this->screens, true)) AZNS_Admin::enqueue_assets();
     }
 
     public function register_settings() {
@@ -121,29 +129,62 @@ final class AZNS_Likes {
     public function page() {
         if (!current_user_can('manage_options')) return;
         $s = self::settings();
+        $stations = $this->stations->all();
         ?>
-        <div class="wrap"><h1>Track Likes &amp; Charts</h1>
-        <p>Add voting controls to the official player embed. Votes are stored on this WordPress site.</p>
-        <form method="post" action="options.php">
-            <?php settings_fields('azns_likes'); ?>
-            <p><label><input type="checkbox" name="azns_likes_settings[enabled]" value="1" <?php checked($s['enabled']); ?>> Enable track likes</label></p>
-            <fieldset><legend>Enabled stations</legend>
-            <?php foreach ($this->stations->all() as $station) : ?>
-                <label style="display:block"><input type="checkbox" name="azns_likes_settings[stations][]" value="<?php echo esc_attr($station['shortcode']); ?>" <?php checked(in_array($station['shortcode'], $s['stations'], true)); ?>> <?php echo esc_html($station['name']); ?></label>
-            <?php endforeach; ?>
-            </fieldset>
-            <p><label>Track verification <select name="azns_likes_settings[verification]"><option value="server" <?php selected($s['verification'], 'server'); ?>>Server verified (recommended)</option><option value="browser" <?php selected($s['verification'], 'browser'); ?>>Browser compatibility mode</option></select></label></p>
-            <p class="description">Choose browser compatibility only if the WordPress host cannot reach the AzuraCast API. The browser supplies the song ID and metadata from the live feed. This cannot independently prove the track is on air; manipulated votes are possible. Duplicate-vote protection and rate limits still apply.</p>
-            <p><label>Heart color <input type="color" name="azns_likes_settings[color]" value="<?php echo esc_attr($s['color']); ?>"></label></p>
-            <p><label>Controls position <select name="azns_likes_settings[position]"><option value="top" <?php selected($s['position'], 'top'); ?>>Top right</option><option value="bottom" <?php selected($s['position'], 'bottom'); ?>>Bottom right</option></select></label></p>
-            <?php submit_button(); ?>
-        </form>
-        <p><a class="button" href="<?php echo esc_url(admin_url('admin.php?page=azns-vote-log')); ?>">View vote log and rankings</a></p>
-        <?php if (get_option(self::SCHEMA) !== self::SCHEMA_VERSION) : ?><div class="notice notice-error inline"><p>Voting storage is unavailable. The database migration requires three InnoDB tables.</p></div><?php endif; ?>
-        <h2>Voting rules</h2><p>One vote per track, station and IP address in a rolling 24-hour window, for all visitors regardless of login. The original browser may undo or restore its vote within that window. After 24 hours a new vote is permitted; historical votes remain in charts. Shared IP addresses share a window. Only a salted IP fingerprint is stored. Server verified mode checks the track against AzuraCast before writing a vote. Browser compatibility mode uses unverified browser metadata.</p>
-        <h2>Top tracks shortcode</h2>
-        <p><code>[azura_top_tracks station="all" limit="10" period="7d" show_filters="yes"]</code></p>
-        <p>Periods: 24h, 7d, 30d, 90d, 365d, all. Limit: 1–50. Use a configured station shortcode instead of all to show one station.</p>
+        <div class="wrap azns-admin">
+            <div class="azns-admin-heading">
+                <div><h1>Track Likes &amp; Charts</h1><p>Manage listener voting and how the heart appears in your players.</p></div>
+                <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=azns-vote-log')); ?>">View vote log</a>
+            </div>
+            <?php AZNS_Admin::navigation('azns-likes'); ?>
+            <?php settings_errors(); ?>
+            <?php if (get_option(self::SCHEMA) !== self::SCHEMA_VERSION) : ?><div class="notice notice-error inline"><p>Voting storage is unavailable. The database migration requires three InnoDB tables.</p></div><?php endif; ?>
+            <form method="post" action="options.php">
+                <?php settings_fields('azns_likes'); ?>
+                <div class="azns-admin-grid">
+                    <section class="azns-admin-panel">
+                        <h2><span class="dashicons dashicons-heart" aria-hidden="true"></span> Voting</h2>
+                        <label class="azns-admin-toggle"><input type="checkbox" name="azns_likes_settings[enabled]" value="1" <?php checked($s['enabled']); ?>><span><strong>Enable track likes</strong><small>Show a heart on enabled stations.</small></span></label>
+                        <fieldset class="azns-admin-station-list"><legend>Enabled stations</legend>
+                            <?php if (!$stations) : ?><p>Configure a station first.</p><?php endif; ?>
+                            <?php foreach ($stations as $station) : ?>
+                                <label class="azns-admin-choice"><input type="checkbox" name="azns_likes_settings[stations][]" value="<?php echo esc_attr($station['shortcode']); ?>" <?php checked(in_array($station['shortcode'], $s['stations'], true)); ?>><span><strong><?php echo esc_html($station['name']); ?></strong><small><?php echo esc_html($station['shortcode']); ?></small></span></label>
+                            <?php endforeach; ?>
+                        </fieldset>
+                    </section>
+                    <section class="azns-admin-panel">
+                        <h2><span class="dashicons dashicons-art" aria-hidden="true"></span> Player appearance</h2>
+                        <div class="azns-admin-heart-preview" aria-hidden="true">
+                            <div class="azns-admin-preview-art"></div><div class="azns-admin-preview-bars"><span></span><span></span></div>
+                            <span id="azns-heart-preview" style="color:<?php echo esc_attr($s['color']); ?>">♥</span>
+                        </div>
+                        <div class="azns-admin-fields">
+                            <label>Heart color <input type="color" id="azns-heart-color" name="azns_likes_settings[color]" value="<?php echo esc_attr($s['color']); ?>"></label>
+                            <label>Heart position <select name="azns_likes_settings[position]"><option value="top" <?php selected($s['position'], 'top'); ?>>Top right</option><option value="bottom" <?php selected($s['position'], 'bottom'); ?>>Bottom right</option></select></label>
+                        </div>
+                        <p class="description">The selected color applies to every enabled station, in both heart states.</p>
+                    </section>
+                    <section class="azns-admin-panel azns-admin-wide">
+                        <h2><span class="dashicons dashicons-shield" aria-hidden="true"></span> Track verification</h2>
+                        <div class="azns-admin-grid">
+                            <label class="azns-admin-choice"><input type="radio" name="azns_likes_settings[verification]" value="server" <?php checked($s['verification'], 'server'); ?>><span><strong>Server verified (recommended)</strong><small>WordPress checks the current track with AzuraCast before accepting votes.</small></span></label>
+                            <label class="azns-admin-choice"><input type="radio" name="azns_likes_settings[verification]" value="browser" <?php checked($s['verification'], 'browser'); ?>><span><strong>Browser compatibility</strong><small>Use when the hosting server cannot reach AzuraCast. Track authenticity cannot be independently verified.</small></span></label>
+                        </div>
+                    </section>
+                </div>
+                <div class="azns-admin-actions azns-admin-save"><?php submit_button('Save voting settings', 'primary', 'submit', false); ?></div>
+            </form>
+            <div class="azns-admin-grid">
+                <section class="azns-admin-panel">
+                    <h2>Voting rules</h2>
+                    <ul class="azns-admin-rules"><li>One vote per track, station and IP every 24 hours, for all visitors.</li><li>The original browser can undo or restore its vote during that window.</li><li>Historical likes remain in charts. Shared IPs share a window; only salted IP fingerprints are stored.</li></ul>
+                </section>
+                <section class="azns-admin-panel">
+                    <h2>Top tracks shortcode</h2>
+                    <div class="azns-admin-copy"><code>[azura_top_tracks station="all" limit="10" period="7d" show_filters="yes"]</code></div>
+                    <p class="description">Limit 1–50. Periods: 24h, 7d, 30d, 90d, 365d, all. Set a station shortcode to show one station.</p>
+                </section>
+            </div>
         </div>
         <?php
     }
@@ -201,12 +242,15 @@ final class AZNS_Likes {
         if ($view === 'tracks') $headers = ['votes'=>'Votes','date'=>'Latest vote (UTC)','station'=>'Station','artist'=>'Artist','title'=>'Track'];
         else $headers['ip'] = 'IP fingerprint';
         ?>
-        <div class="wrap"><h1>Vote Log &amp; Rankings</h1>
-            <?php $this->reset_controls(); ?>
-            <p>Votes stay in the historical charts after the 24-hour voting window expires. Unlike removes the vote from the ranking. IP fingerprints are pseudonymous, not raw addresses.</p>
-            <p><a class="button <?php echo $view === 'votes' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'votes','sort'=>'date','order'=>'desc'])); ?>">Individual votes</a>
-                <a class="button <?php echo $view === 'tracks' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'tracks','sort'=>'votes','order'=>'desc'])); ?>">Track rankings</a></p>
-            <form method="get">
+        <div class="wrap azns-admin">
+            <div class="azns-admin-heading"><div><h1>Vote Log &amp; Rankings</h1><p>Review listener activity, track rankings and manage votes.</p></div><a class="button" href="#azns-reset-zone">Reset votes</a></div>
+            <?php AZNS_Admin::navigation('azns-vote-log'); ?>
+            <?php $this->reset_notice(); ?>
+            <section class="azns-admin-panel">
+            <div class="azns-admin-section-heading"><h2>Voting activity</h2><span class="azns-admin-badge"><?php echo esc_html((string)$total . ' ' . ($view === 'tracks' ? 'tracks' : 'votes')); ?></span></div>
+            <div class="azns-admin-tabs"><a class="button <?php echo $view === 'votes' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'votes','sort'=>'date','order'=>'desc'])); ?>">Individual votes</a>
+                <a class="button <?php echo $view === 'tracks' ? 'button-primary' : ''; ?>" href="<?php echo esc_url($link(['view'=>'tracks','sort'=>'votes','order'=>'desc'])); ?>">Track rankings</a></div>
+            <form method="get" class="azns-admin-filter">
                 <input type="hidden" name="page" value="azns-vote-log"><input type="hidden" name="view" value="<?php echo esc_attr($view); ?>">
                 <input type="hidden" name="sort" value="<?php echo esc_attr($sort); ?>"><input type="hidden" name="order" value="<?php echo esc_attr(strtolower($direction)); ?>">
                 <label>Station <select name="station"><option value="">All stations</option>
@@ -221,7 +265,7 @@ final class AZNS_Likes {
                 <?php submit_button('Filter', 'secondary', '', false); ?>
             </form>
             <p><?php echo esc_html((string) $total); ?> <?php echo $view === 'tracks' ? 'tracks' : 'votes'; ?> · Page <?php echo esc_html("$page / $pages"); ?></p>
-            <table class="widefat striped"><thead><tr>
+            <div class="azns-admin-table-scroll"><table class="widefat striped azns-admin-table"><thead><tr>
                 <?php foreach ($headers as $column=>$label) : ?>
                     <th scope="col" <?php if ($sort === $column) echo 'aria-sort="' . ($direction === 'ASC' ? 'ascending' : 'descending') . '"'; ?>><a href="<?php echo esc_url($link(['sort'=>$column,'order'=>$sort === $column && $direction === 'DESC' ? 'asc' : 'desc'])); ?>"><?php echo esc_html($label . ($sort === $column ? ($direction === 'ASC' ? ' ↑' : ' ↓') : '')); ?></a></th>
                 <?php endforeach; ?><th scope="col">Actions</th>
@@ -232,11 +276,13 @@ final class AZNS_Likes {
                     <td><?php echo esc_html($view === 'tracks' ? $row['last_vote'] : $row['created_at']); ?></td>
                     <td><?php echo esc_html($row['station']); ?></td><td><?php echo esc_html($row['artist']); ?></td><td><?php echo esc_html($row['title']); ?></td>
                     <?php if ($view === 'votes') : ?><td><?php echo esc_html($row['ip_hash'] !== '' ? substr($row['ip_hash'], 0, 12) : 'Legacy vote'); ?></td><?php endif; ?>
-                    <td><a href="<?php echo esc_url($link(['reset_scope'=>'track','reset_target'=>$row['track_key']])); ?>">Reset track</a></td>
+                    <td><?php $this->reset_track_form($row); ?></td>
                 </tr><?php endforeach; endif; ?>
-            </tbody></table>
-            <p><?php if ($page > 1) : ?><a class="button" href="<?php echo esc_url($link(['paged'=>$page-1])); ?>">Previous</a> <?php endif; ?>
+            </tbody></table></div>
+            <p class="azns-admin-pagination"><?php if ($page > 1) : ?><a class="button" href="<?php echo esc_url($link(['paged'=>$page-1])); ?>">Previous</a> <?php endif; ?>
                 <?php if ($page < $pages) : ?><a class="button" href="<?php echo esc_url($link(['paged'=>$page+1])); ?>">Next</a><?php endif; ?></p>
+            </section>
+            <?php $this->reset_controls(); ?>
         </div>
         <?php
     }
@@ -251,55 +297,79 @@ final class AZNS_Likes {
         };
     }
 
+    private function reset_nonce_action($scope, $target) {
+        return 'azns_reset_votes_' . $scope . ($scope === 'track' ? '_' . $target : '');
+    }
+
+    private function reset_fields($scope, $target = '') {
+        ?>
+        <input type="hidden" name="action" value="azns_reset_votes">
+        <input type="hidden" name="reset_scope" value="<?php echo esc_attr($scope); ?>">
+        <?php if ($scope !== 'station') : ?><input type="hidden" name="reset_target" value="<?php echo esc_attr($target); ?>"><?php endif; ?>
+        <input type="hidden" name="_wpnonce" value="<?php echo esc_attr(wp_create_nonce($this->reset_nonce_action($scope,$target))); ?>">
+        <?php
+    }
+
+    private function reset_confirmation($label) {
+        ?>
+        <label class="azns-admin-confirm">Type RESET to confirm <input type="text" name="reset_confirm" required autocomplete="off" pattern="RESET" placeholder="RESET"></label>
+        <button type="submit" class="button azns-admin-danger-button"><?php echo esc_html($label); ?></button>
+        <?php
+    }
+
+    private function reset_track_form($row) {
+        ?>
+        <details class="azns-admin-track-reset">
+            <summary>Reset track</summary>
+            <form method="post" class="azns-admin-reset-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <?php $this->reset_fields('track',$row['track_key']); ?>
+                <p>Delete all votes and IP windows for <strong><?php echo esc_html($row['title']); ?></strong> (<?php echo esc_html($row['station']); ?>).</p>
+                <?php $this->reset_confirmation('Permanently reset votes'); ?>
+            </form>
+        </details>
+        <?php
+    }
+
+    private function reset_notice() {
+        $result = isset($_GET['reset_result']) && is_string($_GET['reset_result']) ? sanitize_text_field(wp_unslash($_GET['reset_result'])) : '';
+        $count = isset($_GET['reset_count']) && is_string($_GET['reset_count']) ? absint($_GET['reset_count']) : 0;
+        if ($result === 'success') {
+            echo '<div class="notice notice-success inline"><p>' . esc_html(sprintf('Reset complete. %d historical votes removed and matching IP windows cleared.', $count)) . '</p></div>';
+        } elseif ($result === 'error') {
+            echo '<div class="notice notice-error inline"><p>Reset failed. No changes were committed. Check database availability and try again.</p></div>';
+        }
+    }
+
     private function reset_controls() {
         global $wpdb;
         $tracks = $wpdb->prefix . 'azns_tracks';
-        $scope = isset($_GET['reset_scope']) && is_string($_GET['reset_scope']) ? sanitize_text_field(wp_unslash($_GET['reset_scope'])) : '';
-        $target = isset($_GET['reset_target']) && is_string($_GET['reset_target']) ? sanitize_text_field(wp_unslash($_GET['reset_target'])) : '';
-        $base = admin_url('admin.php?page=azns-vote-log');
-        $result = isset($_GET['reset_result']) && is_string($_GET['reset_result']) ? sanitize_text_field(wp_unslash($_GET['reset_result'])) : '';
-        if ($result === 'success') echo '<div class="notice notice-success inline"><p>Selected votes and IP windows were reset. New votes are now possible.</p></div>';
-        if ($result === 'error') echo '<div class="notice notice-error inline"><p>Reset failed. Check database availability and try again.</p></div>';
         $station_codes = $wpdb->get_col($wpdb->prepare('SELECT DISTINCT station FROM %i ORDER BY station ASC', $tracks));
         ?>
-        <h2>Reset votes</h2>
-        <p>Reset permanently removes historical votes and their 24-hour IP windows. This does not change station settings.</p>
-        <form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>">
-            <input type="hidden" name="page" value="azns-vote-log">
-            <input type="hidden" name="reset_scope" value="station">
-            <label>Station <select name="reset_target" required><option value="">Choose station</option>
-                <?php foreach ($station_codes as $code) : ?><option value="<?php echo esc_attr($code); ?>"><?php echo esc_html($code); ?></option><?php endforeach; ?>
-            </select></label>
-            <?php submit_button('Reset station…', 'secondary', '', false); ?>
-            <a class="button" href="<?php echo esc_url(add_query_arg('reset_scope','all',$base)); ?>">Reset all votes…</a>
-            <span class="description">For a single track, use its Reset track link below.</span>
-        </form>
-        <?php
-        if (!self::valid_reset_scope($scope, $target)) return;
-        if ($scope === 'track') {
-            $track = $wpdb->get_row($wpdb->prepare('SELECT station,artist,title FROM %i WHERE track_key=%s', $tracks, $target), ARRAY_A);
-            if (!$track) return;
-            $label = $track['artist'] . ' — ' . $track['title'] . ' (' . $track['station'] . ')';
-        } elseif ($scope === 'station') {
-            if (!in_array($target, $station_codes, true)) return;
-            $label = 'Station ' . $target . ' (all stored server URLs for this shortcode)';
-        } else {
-            $label = 'All stations, including previously configured stations';
-        }
-        ?>
-        <div class="notice notice-warning inline">
-            <p><strong>Confirm permanent reset: <?php echo esc_html($label); ?></strong></p>
-            <p>All historical votes and voting windows in this scope will be deleted, regardless of the current date/search filters. This cannot be undone. Type RESET to confirm.</p>
-            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                <input type="hidden" name="action" value="azns_reset_votes">
-                <input type="hidden" name="reset_scope" value="<?php echo esc_attr($scope); ?>">
-                <input type="hidden" name="reset_target" value="<?php echo esc_attr($target); ?>">
-                <?php wp_nonce_field('azns_reset_votes_' . $scope . '_' . $target); ?>
-                <label>Confirmation <input type="text" name="reset_confirm" required autocomplete="off" pattern="RESET"></label>
-                <?php submit_button('Permanently reset votes', 'delete', '', false); ?>
-                <a href="<?php echo esc_url($base); ?>">Cancel</a>
-            </form>
-        </div>
+        <section id="azns-reset-zone" class="azns-admin-panel azns-admin-danger">
+            <h2><span class="dashicons dashicons-warning" aria-hidden="true"></span> Reset votes</h2>
+            <p>Permanent deletion of history and matching 24-hour IP windows. Filters do not limit a reset; station settings are preserved.</p>
+            <div class="azns-admin-grid">
+                <details class="azns-admin-reset-card">
+                    <summary>Reset station</summary>
+                    <form method="post" class="azns-admin-reset-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <?php $this->reset_fields('station'); ?>
+                        <label>Station <select name="reset_target" required><option value="">Choose station</option>
+                            <?php foreach ($station_codes as $code) : ?><option value="<?php echo esc_attr($code); ?>"><?php echo esc_html($code); ?></option><?php endforeach; ?>
+                        </select></label>
+                        <p>Includes all stored server URLs for the selected shortcode.</p>
+                        <?php $this->reset_confirmation('Reset station'); ?>
+                    </form>
+                </details>
+                <details class="azns-admin-reset-card">
+                    <summary>Reset all votes</summary>
+                    <form method="post" class="azns-admin-reset-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <?php $this->reset_fields('all'); ?>
+                        <p>Includes every station, including previously configured stations.</p>
+                        <?php $this->reset_confirmation('Reset all votes'); ?>
+                    </form>
+                </details>
+            </div>
+        </section>
         <?php
     }
 
@@ -311,9 +381,9 @@ final class AZNS_Likes {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !self::valid_reset_scope($scope, $target) || $posted('reset_confirm') !== 'RESET') {
             wp_die('Invalid reset request.', '', ['response'=>400]);
         }
-        check_admin_referer('azns_reset_votes_' . $scope . '_' . $target);
+        check_admin_referer($this->reset_nonce_action($scope,$target));
         $result = $this->reset_votes($scope, $target);
-        wp_safe_redirect(add_query_arg(['page'=>'azns-vote-log','reset_result'=>is_wp_error($result) ? 'error' : 'success'], admin_url('admin.php')));
+        wp_safe_redirect(add_query_arg(['page'=>'azns-vote-log','reset_result'=>is_wp_error($result) ? 'error' : 'success','reset_count'=>is_wp_error($result) ? 0 : $result['votes']], admin_url('admin.php')));
         exit;
     }
 

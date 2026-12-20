@@ -106,7 +106,7 @@ foreach (['votes','tracks'] as $view) {
     }
 }
 // Confirm reset links, confirmation scope and nonce render for administrators.
-$_GET = ['view'=>'tracks','reset_scope'=>'track','reset_target'=>$track_key];
+$_GET = ['view'=>'tracks'];
 ob_start(); $likes->log_page(); $html=ob_get_clean();
 azns_ci_check(str_contains($html,'Permanently reset votes') && str_contains($html,'_wpnonce') && str_contains($html,$track_key),'Reset confirmation missing');
 $settings_before = get_option(AZNS_Likes::OPT);
