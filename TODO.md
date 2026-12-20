@@ -85,9 +85,10 @@ Staging verification on WordPress 7.1.4 and PHP 8.1.34 confirmed the PR #4 candi
 - [x] PHP 8.1–8.6, WordPress 7.2 integration with MariaDB 10.6/MySQL 5.7, 8.0, 8.4, JavaScript regression tests, Plugin Check and clean ZIP.
 - [x] Maintainer reports the updated appearance and functionality look OK in staging.
 
+- [x] Configurable heart hover color with backward-compatible default, live admin preview, both heart states and stations, settings round-trip, theme conflict, keyboard and touch support. Verified in Chromium and actual WordPress HTTP admin tests ([CI run](https://github.com/s0t0na666/WP-Azura-shortcode/actions/runs/50606673140)).
+
 ### Remaining before release
 
-- [ ] **Configurable heart hover color:** Add a second color picker in Track Likes & Charts → Player appearance. Apply the saved hover color consistently to all enabled stations, without changing the normal color, filled/outline state, dimensions or position. Use the existing normal color as the backwards-compatible default; expose the hover preview and preserve keyboard focus visibility. Test both stations, both heart states, settings round-trip, theme/custom CSS conflicts and touch devices.
 - [ ] Final staging smoke test: confirm all reset scopes, re-voting after reset, current charts, heart colors, mobile/desktop admin and player appearance, existing shortcodes/blocks and upgrade from 1.6.1 without losing configuration. Use disposable test data; do not reset live votes.
 - [ ] Review remaining Plugin Check warnings (prepared SQL identifiers and direct database access), chart/log queries at larger vote volumes and managed/shared hosting cache, proxy, REST and upstream DNS behavior.
 - [ ] Update docs/changelog, run final CI, verify installable ZIP and obtain maintainer approval before merging or publishing v1.7.0.
