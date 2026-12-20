@@ -1,5 +1,6 @@
 <?php
-if (!defined('ABSPATH') || !class_exists('Elementor\\Widget_Base')) { exit; }
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! class_exists( 'Elementor\\Widget_Base' ) ) { exit; }
 
 final class AZNS_Elementor_Widget extends \Elementor\Widget_Base {
     public function get_name(): string { return 'azns-radio-component'; }

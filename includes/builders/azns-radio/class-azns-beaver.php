@@ -1,5 +1,6 @@
 <?php
-if (!defined('ABSPATH') || !class_exists('FLBuilderModule')) { exit; }
+if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! class_exists( 'FLBuilderModule' ) ) { exit; }
 
 final class AZNS_Beaver_Module extends FLBuilderModule {
     public function __construct() {
