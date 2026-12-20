@@ -18,7 +18,7 @@ Public AzuraCast pages are embedded for the player, playback history, podcasts a
 Stations are configured in the plugin settings and stored in the `azns_settings` WordPress option. The plugin does not require a station to be hardcoded into the source.
 
 == Track Likes & Charts ==
-Enable voting under AzuraCast > Track Likes & Charts and select stations. The existing [azura_player] automatically adds controls in the same WordPress wrapper, as a compact overlay that preserves the full iframe width. Use show_likes="no" to hide them for an individual embed.
+Enable voting under AzuraCast > Track Likes & Charts and select stations. The existing [azura_player] automatically adds controls in the same WordPress wrapper, as a compact overlay that preserves the full iframe width. Use show_likes="no" to hide them for an individual embed. Set normal and hover heart colors in Player appearance; both apply to all enabled stations. Existing installations default to their normal color on hover.
 
 [azura_top_tracks station="all" limit="10" period="7d" show_filters="yes"]
 

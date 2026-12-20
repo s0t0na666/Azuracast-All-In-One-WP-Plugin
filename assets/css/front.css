@@ -32,6 +32,11 @@
 .azns-like-button:disabled{opacity:.6;cursor:default}
 .azns-like-button .azns-heart{color:var(--azns-heart,#e54870)}
 .azns-heart{font-size:22.5px;line-height:1}
+/* An inline important color protects the selected color from station custom CSS.
+   Only enable the alternate value while an interactive heart is hovered by a pointer. */
+@media (hover:hover) and (pointer:fine){
+.azns.azns-player-likes>.azns-like-slot>.azns-like-button:not(:disabled):hover>.azns-heart{--azns-heart-hover-active:var(--azns-heart-hover) !important}
+}
 .azns-chart-list{padding-left:1.5em}
 .azns-chart-list li{padding:8px 0;border-bottom:1px solid var(--panel)}
 .azns-chart-row{display:flex;gap:10px;align-items:center}

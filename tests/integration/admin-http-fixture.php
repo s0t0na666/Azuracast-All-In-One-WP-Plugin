@@ -10,10 +10,10 @@ if (($args[0] ?? '') === 'assert-empty') {
         if ((int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$table)) !== 0) throw new RuntimeException('Reset left data in ' . $table);
     }
     $s = AZNS_Likes::settings();
-    if ($s['color'] !== '#1da5cc' || count($s['stations']) !== 2) throw new RuntimeException('Saved color/stations not retained');
+    if ($s['color'] !== '#1da5cc' || $s['hover_color'] !== '#fe8941' || count($s['stations']) !== 2) throw new RuntimeException('Saved color/stations not retained');
     foreach (['ci_radio','second'] as $slug) {
         $player = do_shortcode('[azura_player station="' . $slug . '"]');
-        if (!str_contains($player, 'style="color:#1da5cc !important"')) throw new RuntimeException('Saved color not applied to ' . $slug);
+        if (!str_contains($player, 'style="--azns-heart-hover:#fe8941 !important;color:var(--azns-heart-hover-active,#1da5cc) !important"')) throw new RuntimeException('Saved color not applied to ' . $slug);
     }
     return;
 }

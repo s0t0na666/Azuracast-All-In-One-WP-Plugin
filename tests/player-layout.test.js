@@ -27,3 +27,11 @@ test('player has compact vertical spacing without changing iframe dimensions', (
     assert.match(rule('.azns.azns-player-embed'), /margin-block:var\(--azns-player-spacing,4px\)/);
     assert.doesNotMatch(rule('.azns.azns-player-embed'), /height|width|transform|padding/);
 });
+
+test('hover color changes only for an enabled heart with a fine hover-capable pointer', () => {
+    assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)/);
+    const hover = rule('.azns.azns-player-likes>.azns-like-slot>.azns-like-button:not(:disabled):hover>.azns-heart');
+    assert.match(hover, /--azns-heart-hover-active:var\(--azns-heart-hover\) !important/);
+    assert.doesNotMatch(hover, /height|width|padding|transform/);
+    assert.match(rule('.azns-like-button:focus-visible'), /outline:/);
+});

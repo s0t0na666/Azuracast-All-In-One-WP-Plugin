@@ -2,7 +2,7 @@
 
 ## 1.7.0 — Track Likes & Charts (development)
 
-- Apply the saved heart color independently to every enabled player, in both states.
+- Apply saved normal and hover heart colors independently to every enabled player in both states, with an interactive admin preview and touch-safe hover behavior.
 - Rework the admin with shared navigation, cards, responsive filters, color preview and inline reset confirmation forms. Test the actual authenticated admin HTTP requests in CI, including invalid nonce and missing confirmation.
 
 - Opt-in heart-only player voting with adjustable position and color; vote counts remain in charts. Overlay preserves original player width; heart reduced by 10%.

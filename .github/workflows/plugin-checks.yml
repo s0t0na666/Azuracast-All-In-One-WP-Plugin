@@ -52,6 +52,30 @@ jobs:
       - name: Run frontend regression tests
         run: node --test tests/*.test.js
 
+  browser-hover:
+    name: Chromium hover and color preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.6'
+          coverage: none
+      - name: Install test-only browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/azns-browser" --no-save playwright@1.62.1
+          "$RUNNER_TEMP/azns-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Render both station players and test real hover behavior
+        env:
+          NODE_PATH: ${{ runner.temp }}/azns-browser/node_modules
+          AZNS_HOVER_FIXTURE: ${{ runner.temp }}/azns-hover-fixture.html
+        run: |
+          php tests/shortcodes-render.test.php
+          node tests/browser/heart-hover.js
+
   wordpress-plugin-check:
     name: WordPress Plugin Check
     runs-on: ubuntu-latest

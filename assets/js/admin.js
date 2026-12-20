@@ -73,9 +73,11 @@
     }
 
     const heartColor = document.getElementById('azns-heart-color');
+    const heartHoverColor = document.getElementById('azns-heart-hover-color');
     const heartPreview = document.getElementById('azns-heart-preview');
-    if (heartColor && heartPreview) {
-        heartColor.addEventListener('input', () => { heartPreview.style.color = heartColor.value; });
+    if (heartColor && heartHoverColor && heartPreview) {
+        heartColor.addEventListener('input', () => heartPreview.style.setProperty('--azns-preview-color', heartColor.value));
+        heartHoverColor.addEventListener('input', () => heartPreview.style.setProperty('--azns-preview-hover', heartHoverColor.value));
     }
 
     const station = document.getElementById('azns-shortcode-station');
