@@ -121,7 +121,7 @@ These six proposals were approved by the maintainer for the next version. Keep t
 - Apache/LiteSpeed protection uses `.htaccess`; IIS uses `web.config`; Nginx needs a server-level deny rule because it does not read `.htaccess`.
 
 
-## 1.9.0 — approved scope (development)
+## 1.9.0 — approved scope
 - [x] Remember native player station and volume locally; no autoplay on page load.
 - [x] Native Media Session controls and metadata; graceful browser fallback.
 - [x] Bounded automatic stream reconnect; cancel on explicit pause, close or station change.
@@ -131,7 +131,7 @@ These six proposals were approved by the maintainer for the next version. Keep t
 - [x] Previous completed week/month periods.
 - [x] Artist ranking, combined multi-station track ranking and additional chart styles.
 - [x] Administrator settings JSON export/import (no votes, tokens, logs or cookie data).
-- [x] Cache-control headers and configuration guidance.
+- [x] Cache-control headers, LiteSpeed opt-out and configuration guidance.
 - [x] Add actual HTTP integration coverage for REST cache headers (including failures), separate anonymous voting sessions, token rejection and token-free public player markup.
 - [ ] Actual cache plugin tests on staging (WP Rocket, LiteSpeed Cache, W3 Total Cache); real mobile OS Media Session controls still need device validation.
 - [x] Remove legacy aliases from admin catalog; retain hidden compatibility.

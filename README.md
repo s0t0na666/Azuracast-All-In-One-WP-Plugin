@@ -2,11 +2,9 @@
 
 WordPress plugin for embedding AzuraCast public pages and displaying radio components.
 
-Development: 1.9.0 (unreleased).
+## Stable release
 
-## Development status
-
-Current stable: [1.8.0](https://github.com/s0t0na666/Azuracast-All-In-One-WP-Plugin/releases/tag/v1.8.0).
+[1.9.0](https://github.com/s0t0na666/Azuracast-All-In-One-WP-Plugin/releases/tag/v1.9.0).
 
 The plugin uses AzuraCast public-page embeds for the full Player, History shortcode, Podcasts, and Schedule interfaces. The Gutenberg History block is a native WordPress list sourced from AzuraCast's `song_history` data and applies its own display limit. A compact Upcoming Show component reads AzuraCast's public Schedule endpoint and displays the next returned schedule entry. Standalone Now Playing/Playing Next components consume AzuraCast's own Now Playing data instead of creating or estimating metadata in WordPress.
 
@@ -111,7 +109,7 @@ All stations are managed in the WordPress `azns_settings` option through the plu
 See [`readme.txt`](readme.txt) for installation and shortcode details, and [`CHANGELOG.md`](CHANGELOG.md) for the audit changes.
 
 
-## 1.9.0 development candidate
+## 1.9.0
 
 - Native player remembers its last selected station and volume in browser storage (no autoplay). Preferences are scoped to the initial station REST address. Media Session metadata/buttons work where browser/OS support them. Retry uses exponential backoff, up to six consecutive attempts, and pauses on user stop; the original cross-origin iframe cannot coordinate independently playing embeds.
 - Optional custom sticky palette on Stations, with live illustrative preview. Unchecked colors inherit the approved theme.
