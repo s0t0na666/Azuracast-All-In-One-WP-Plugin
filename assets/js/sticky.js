@@ -176,7 +176,7 @@
             updateMedia();
         }
         function stop(restore = true) {
-            cancelRetry(); retryAttempt = 0;
+            cancelRetry(); retryAttempt = 0; error = '';
             generation++; pendingResume = false; p.wanted = false; waiting = false; playing = false;
             audio.pause(); audio.removeAttribute('src'); audio.load();
             if (restore) restoreEmbed();
