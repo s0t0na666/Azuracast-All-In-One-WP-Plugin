@@ -12,6 +12,8 @@ final class AZNS_Admin {
         add_action('admin_post_azns_save', [$this, 'save']);
         add_action('admin_post_azns_clear', [$this, 'clear']);
         add_action('admin_post_azns_export_diagnostics', [$this, 'export_diagnostics']);
+        add_action('admin_post_azns_export_settings', [$this, 'export_settings']);
+        add_action('admin_post_azns_import_settings', [$this, 'import_settings']);
     }
 
     public function menu() {
@@ -117,7 +119,10 @@ final class AZNS_Admin {
         $default_corrected = !in_array($requested_default, $valid, true);
         $default = $default_corrected ? $valid[0] : $requested_default;
 
-        update_option(AZNS_Stations::OPT, ['default' => $default, 'stations' => $rows, 'sticky_player' => ($posted['sticky_player'] ?? '') === '1'], false);
+        $palette = AZNS_Stations::palette($posted['sticky_palette'] ?? []);
+        $enabled_colors = is_array($posted['sticky_palette_enabled'] ?? null) ? $posted['sticky_palette_enabled'] : [];
+        $palette = array_intersect_key($palette, $enabled_colors);
+        update_option(AZNS_Stations::OPT, ['default' => $default, 'stations' => $rows, 'sticky_player' => ($posted['sticky_player'] ?? '') === '1', 'sticky_palette' => $palette], false);
 
         AZNS_Logger::log('info', 'Settings saved', ['count' => count($rows)]);
         $redirect_args = ['saved' => 1];
@@ -172,6 +177,18 @@ final class AZNS_Admin {
                     <p class="description">Applies to player shortcodes without a sticky override. Use <code>sticky="no"</code> to disable the mini player, or <code>sticky="yes"</code> to enable it on individual players. Sticky uses a native public-style player for seamless playback. Set <code>player="iframe"</code> to keep the official embed. Builder controls can also enable sticky.</p>
                 </section>
 
+                <section class="azns-admin-panel">
+                    <h2>Sticky player appearance</h2>
+                    <p class="description">Enable individual overrides. Unchecked colors inherit the current station or site theme. Native transport uses the same palette.</p>
+                    <?php $palette = AZNS_Stations::palette($settings['sticky_palette'] ?? []); ?>
+                    <div class="azns-admin-fields" id="azns-sticky-palette">
+                    <?php foreach (AZNS_Stations::PALETTE as $key=>$fallback) : ?>
+                        <label><input type="checkbox" name="sticky_palette_enabled[<?php echo esc_attr($key); ?>]" value="1" <?php checked(isset($palette[$key])); ?>> <?php echo esc_html(ucfirst(str_replace('-', ' ', $key))); ?>
+                        <input type="color" name="sticky_palette[<?php echo esc_attr($key); ?>]" data-palette-key="<?php echo esc_attr($key); ?>" data-fallback="<?php echo esc_attr($fallback); ?>" value="<?php echo esc_attr($palette[$key] ?? $fallback); ?>"></label>
+                    <?php endforeach; ?>
+                    </div>
+                    <div class="azns-sticky-preview" id="azns-sticky-preview" aria-label="Illustrative sticky player color preview"><div class="azns-preview-progress"></div><div class="azns-preview-disc"></div><div class="azns-preview-track"><strong>Now playing</strong><small>Artist · Station</small></div><span class="azns-preview-play" aria-hidden="true">▶</span><div class="azns-preview-volume"></div></div>
+                </section>
                 <div class="azns-admin-section-heading">
                     <h2>Configured stations</h2>
                     <button type="button" class="button" id="azns-add" hidden>Add station</button>
@@ -184,8 +201,95 @@ final class AZNS_Admin {
                     <?php submit_button('Save settings', 'primary', 'submit', false); ?>
                 </div>
             </form>
+            <section class="azns-admin-panel">
+                <h2>Settings backup &amp; restore</h2>
+                <p>Export or restore station, playback and likes settings. Vote history, logs and credentials are not included. Import replaces configuration; changing station URLs can affect which historical votes appear in charts.</p>
+                <?php if (isset($_GET['import_result'])) : ?><p role="status"><?php echo ($_GET['import_result'] === 'ok') ? 'Settings imported.' : 'Import failed. Check JSON and station configuration.'; ?></p><?php endif; ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <input type="hidden" name="action" value="azns_export_settings"><?php wp_nonce_field('azns_export_settings'); ?>
+                    <?php submit_button('Export settings JSON','secondary','submit',false); ?>
+                </form>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <input type="hidden" name="action" value="azns_import_settings"><?php wp_nonce_field('azns_import_settings'); ?>
+                    <p><label for="azns-import-json">Paste settings JSON</label></p><textarea id="azns-import-json" name="settings_json" rows="6" maxlength="262144" class="large-text code" required></textarea>
+                    <p><label><input type="checkbox" name="confirm_import" value="1" required> Replace current configuration (votes are not deleted)</label></p>
+                    <?php submit_button('Import settings','secondary','submit',false); ?>
+                </form>
+            </section>
         </div>
         <?php
+    }
+
+    public function settings_backup() {
+        $settings = get_option(AZNS_Stations::OPT, []);
+        $settings = is_array($settings) ? $settings : [];
+        $rows = array_values($this->stations->all(false));
+        return ['format'=>'azns-settings-v1','stations'=>[
+            'default'=>$this->stations->get()['shortcode'] ?? '',
+            'stations'=>$rows,
+            'sticky_player'=>!empty($settings['sticky_player']),
+            'sticky_palette'=>AZNS_Stations::palette($settings['sticky_palette'] ?? []),
+        ],'likes'=>AZNS_Likes::settings()];
+    }
+
+    /** Validate the entire backup before changing any options. */
+    public static function validate_backup($json) {
+        if (!is_string($json) || strlen($json)>262144) return null;
+        $data = json_decode($json,true,32);
+        if (!is_array($data) || ($data['format'] ?? '') !== 'azns-settings-v1'
+            || !is_array($data['stations'] ?? null) || !is_array($data['likes'] ?? null)) return null;
+        $settings=$data['stations'];
+        $rows=$settings['stations'] ?? null;
+        if (!is_array($rows) || count($rows)>100) return null;
+        $valid=[];
+        foreach ($rows as $row) {
+            if (!is_array($row) || !is_string($row['shortcode'] ?? null)) return null;
+            $slug=sanitize_title($row['shortcode']);
+            $url=AZNS_Stations::url($row['url'] ?? '');
+            if ($slug==='' || !$url || isset($valid[$slug])) return null;
+            $clean=static fn($key)=>is_string($row[$key] ?? null) ? sanitize_text_field($row[$key]) : '';
+            $valid[$slug]=['shortcode'=>$slug,'url'=>$url,'name'=>$clean('name'),
+                'theme'=>($row['theme'] ?? '') === 'light' ? 'light' : 'dark',
+                'css'=>is_string($row['css'] ?? null) ? sanitize_textarea_field($row['css']) : '',
+                'art'=>!empty($row['art'])] + AZNS_Stations::display_labels($row);
+        }
+        $default=is_string($settings['default'] ?? null) ? sanitize_title($settings['default']) : '';
+        if ($valid && !isset($valid[$default])) return null;
+        if (!$valid && $default!=='') return null;
+        $likes=AZNS_Likes::sanitize($data['likes']);
+        $likes['stations']=array_values(array_intersect($likes['stations'],array_keys($valid)));
+        return ['stations'=>['default'=>$default,'stations'=>array_values($valid),'sticky_player'=>!empty($settings['sticky_player']),
+            'sticky_palette'=>AZNS_Stations::palette($settings['sticky_palette'] ?? [])],'likes'=>$likes];
+    }
+
+    public function export_settings() {
+        if (!current_user_can('manage_options')) wp_die('Forbidden');
+        check_admin_referer('azns_export_settings');
+        nocache_headers();
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="azuracast-suite-settings.json"');
+        echo wp_json_encode($this->settings_backup(),JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    public function import_settings() {
+        if (!current_user_can('manage_options')) wp_die('Forbidden');
+        check_admin_referer('azns_import_settings');
+        $data = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['confirm_import'] ?? '') === '1'
+            && isset($_POST['settings_json']) && is_string($_POST['settings_json'])
+            ? self::validate_backup(wp_unslash($_POST['settings_json'])) : null;
+        $result='invalid';
+        if ($data !== null) {
+            $old=get_option(AZNS_Stations::OPT, []);
+            update_option(AZNS_Stations::OPT,$data['stations'],false);
+            if (get_option(AZNS_Stations::OPT) === $data['stations']) {
+                update_option(AZNS_Likes::OPT,$data['likes'],false);
+                if (get_option(AZNS_Likes::OPT) === $data['likes']) $result='ok';
+                else update_option(AZNS_Stations::OPT,$old,false);
+            }
+        }
+        wp_safe_redirect(admin_url('admin.php?page=azns&import_result=' . $result));
+        exit;
     }
 
     private function station_card($index, $row, $default) {
@@ -273,14 +377,7 @@ final class AZNS_Admin {
                     <?php endforeach; ?>
                 </section>
             <?php endforeach; ?>
-            <details class="azns-admin-panel">
-                <summary>Legacy Playing Next aliases</summary>
-                <ul>
-                    <?php foreach (AZNS_Shortcodes::LEGACY_TAGS as $alias) : ?>
-                        <li><code><?php echo esc_html('[' . $alias . ']'); ?></code></li>
-                    <?php endforeach; ?>
-                </ul>
-            </details>
+
         </div>
         <?php
     }

@@ -33,7 +33,7 @@ final class AZNS_Shortcodes {
     }
 
     public function render($attributes, $content = '', $tag = '') {
-        $attributes = shortcode_atts(['station' => '', 'limit' => 10, 'native' => false, 'show_likes' => 'yes', 'period' => '7d', 'show_filters' => 'yes', 'show_art' => 'yes', 'show_votes' => 'yes', 'theme' => '', 'sticky' => '', 'player' => 'auto'], (array) $attributes, $tag);
+        $attributes = shortcode_atts(['station' => '', 'limit' => 10, 'native' => false, 'show_likes' => 'yes', 'period' => '7d', 'show_filters' => 'yes', 'show_art' => 'yes', 'show_votes' => 'yes', 'theme' => '', 'sticky' => '', 'player' => 'auto', 'group' => 'track', 'chart_style' => 'classic', 'show_movement' => 'yes'], (array) $attributes, $tag);
         if ($tag === 'azura_top_tracks') return $this->render_charts($attributes);
         $station = $this->stations->get($attributes['station']);
         if (!$station) { return current_user_can('manage_options') ? '<p>Configure an AzuraCast station first.</p>' : ''; }
@@ -174,7 +174,7 @@ final class AZNS_Shortcodes {
             }
             $options[] = $config;
         }
-        $this->register_config($id, ['stations' => $options, 'initial' => $station['shortcode'], 'native' => $native, 'dock' => $dock]);
+        $this->register_config($id, ['stations' => $options, 'initial' => $station['shortcode'], 'native' => $native, 'dock' => $dock, 'palette' => AZNS_Stations::palette(get_option(AZNS_Stations::OPT, [])['sticky_palette'] ?? [])]);
         wp_enqueue_script('azns-sticky');
         $heart = $likes_settings['color'] ?? '#e54870';
         $html = '<div id="' . esc_attr($id) . '" class="azns-sticky-anchor" data-player-id="' . esc_attr($player_id) . '" hidden><audio class="azns-sticky-audio" preload="none" hidden></audio>';
@@ -215,18 +215,20 @@ final class AZNS_Shortcodes {
         $station = $all ? null : $this->stations->get($attributes['station']);
         if (!$all && (!$station || !AZNS_Likes::enabled($station))) return '';
         $id = 'azns-charts-' . wp_generate_password(12, false, false);
-        $period = AZNS_Likes::period($attributes['period']);
+        $period = AZNS_Likes::chart_period($attributes['period']);
+        $group = AZNS_Likes::chart_group($attributes['group']);
+        $style = in_array($attributes['chart_style'], ['compact','bars'],true) ? $attributes['chart_style'] : 'classic';
         $theme = in_array($attributes['theme'], ['dark', 'light'], true) ? $attributes['theme'] : ($station['theme'] ?? 'dark');
         wp_enqueue_style('azns');
         $this->register_config($id, [
             'shortcode' => $all ? 'all' : $station['shortcode'], 'likes' => $this->likes_urls(),
             'art' => $attributes['show_art'] !== 'no', 'showVotes' => $attributes['show_votes'] !== 'no',
-            'period' => $period,
+            'period' => $period, 'group' => $group, 'movement' => $attributes['show_movement'] !== 'no', 'chartStyle' => $style,
         ]);
-        $html = '<section id="' . esc_attr($id) . '" class="azns azns-charts azns-' . esc_attr($theme) . '" data-type="charts" data-limit="' . max(1, min(50, absint($attributes['limit']))) . '">';
+        $html = '<section id="' . esc_attr($id) . '" class="azns azns-charts azns-chart-' . esc_attr($style) . ' azns-' . esc_attr($theme) . '" data-type="charts" data-limit="' . max(1, min(50, absint($attributes['limit']))) . '">';
         if ($attributes['show_filters'] !== 'no') {
             $html .= '<label>Period <select class="azns-chart-period">';
-            foreach (['24h'=>'Last 24 hours','7d'=>'Last 7 days','30d'=>'Last 30 days','90d'=>'Last 90 days','365d'=>'Last year','all'=>'All time'] as $value => $label) {
+            foreach (['24h'=>'Last 24 hours','7d'=>'Last 7 days','30d'=>'Last 30 days','90d'=>'Last 90 days','365d'=>'Last year','last-week'=>'Previous calendar week (UTC)','last-month'=>'Previous calendar month (UTC)','all'=>'All time'] as $value => $label) {
                 $html .= '<option value="' . esc_attr($value) . '"' . ($period === $value ? ' selected' : '') . '>' . esc_html($label) . '</option>';
             }
             $html .= '</select></label>';

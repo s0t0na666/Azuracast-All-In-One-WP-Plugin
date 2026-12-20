@@ -58,6 +58,9 @@ final class AZNS_Blocks {
             $chart = $block_name === 'azns/top-tracks';
             $extra = $chart ? [
                 'period' => ['type'=>'string','default'=>'7d'],
+                'group' => ['type'=>'string','default'=>'track'],
+                'chartStyle' => ['type'=>'string','default'=>'classic'],
+                'showMovement' => ['type'=>'boolean','default'=>true],
                 'showArt' => ['type'=>'boolean','default'=>true],
                 'showVotes' => ['type'=>'boolean','default'=>true],
                 'showFilters' => ['type'=>'boolean','default'=>true],
@@ -92,7 +95,10 @@ final class AZNS_Blocks {
 
                     if ($block_name === 'azns/player') $render_attributes['sticky'] = ($attributes['sticky'] ?? false) === true ? 'yes' : 'no';
                     if ($block_name === 'azns/top-tracks') {
-                        $render_attributes['period'] = AZNS_Likes::period($attributes['period'] ?? '7d');
+                        $render_attributes['period'] = AZNS_Likes::chart_period($attributes['period'] ?? '7d');
+                        $render_attributes['group'] = AZNS_Likes::chart_group($attributes['group'] ?? 'track');
+                        $render_attributes['chart_style'] = in_array($attributes['chartStyle'] ?? '', ['compact','bars'],true) ? $attributes['chartStyle'] : 'classic';
+                        $render_attributes['show_movement'] = ($attributes['showMovement'] ?? true) === false ? 'no' : 'yes';
                         foreach (['showArt'=>'show_art','showVotes'=>'show_votes','showFilters'=>'show_filters'] as $block_attr=>$shortcode_attr) {
                             $render_attributes[$shortcode_attr] = ($attributes[$block_attr] ?? true) === false ? 'no' : 'yes';
                         }

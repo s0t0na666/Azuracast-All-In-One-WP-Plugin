@@ -130,7 +130,7 @@ foreach ($expected as $block_name => $shortcode_tag) {
     $expected_attributes = ['station' => 'mugadavanje', 'limit' => 15];
     if ($block_name === 'azns/player') $expected_attributes['sticky'] = 'no';
     if ($block_name === 'azns/history') $expected_attributes['native'] = true;
-    if ($block_name === 'azns/top-tracks') $expected_attributes += ['period'=>'7d','show_art'=>'yes','show_votes'=>'yes','show_filters'=>'yes'];
+    if ($block_name === 'azns/top-tracks') $expected_attributes += ['period'=>'7d','group'=>'track','chart_style'=>'classic','show_movement'=>'yes','show_art'=>'yes','show_votes'=>'yes','show_filters'=>'yes'];
     azns_block_assert($call['attributes'] === $expected_attributes, 'Block attributes must pass to the shared shortcode renderer; History must request the native limited renderer.');
 }
 
@@ -158,6 +158,6 @@ azns_block_assert(
 
 $registered['azns/top-tracks']['render_callback'](['station'=>'all','period'=>'30d','limit'=>999,'showArt'=>false,'showVotes'=>false,'showFilters'=>false]);
 $call = end($shortcodes->calls);
-azns_block_assert($call['attributes'] === ['station'=>'all','limit'=>50,'period'=>'30d','show_art'=>'no','show_votes'=>'no','show_filters'=>'no'], 'Top Tracks must reuse the renderer with all options.');
+azns_block_assert($call['attributes'] === ['station'=>'all','limit'=>50,'period'=>'30d','group'=>'track','chart_style'=>'classic','show_movement'=>'yes','show_art'=>'no','show_votes'=>'no','show_filters'=>'no'], 'Top Tracks must reuse the renderer with all options.');
 
 echo "Gutenberg registration and server-render tests passed.\n";

@@ -79,6 +79,16 @@ final class AZNS_API {
         return $data;
     }
 
+    /** Do not let a page-cache/CDN store visitor-specific voting state or stale live metadata. */
+    public static function rest_cache_headers($response, $server, $request) {
+        if (str_starts_with($request->get_route(), '/azns/v1/')) {
+            $response->header('Cache-Control', 'private, no-store, no-cache, max-age=0, must-revalidate');
+            $response->header('Expires', 'Wed, 11 Jan 1984 05:00:00 GMT');
+            if (str_starts_with($request->get_route(), '/azns/v1/likes/')) $response->header('Vary', 'Cookie', false);
+        }
+        return $response;
+    }
+
     public function routes() {
         register_rest_route('azns/v1', '/station/(?P<shortcode>[a-z0-9_-]+)/(?P<resource>nowplaying|podcasts|schedule|podcast-episodes)', [
             'methods' => 'GET',

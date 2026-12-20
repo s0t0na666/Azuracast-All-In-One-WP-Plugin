@@ -2,14 +2,14 @@
 /**
  * Plugin Name: AzuraCast Suite
  * Description: Embeds the official AzuraCast player and adds WordPress components for now playing, Playing Next, history, podcasts and schedule.
- * Version: 1.8.0
+ * Version: 1.9.0
  * Requires at least: 6.2
  * Requires PHP: 8.1
  * License: GPL-2.0-or-later
  */
 if (!defined('ABSPATH')) { exit; }
 
-define('AZNS_VER', '1.8.0');
+define('AZNS_VER', '1.9.0');
 define('AZNS_DIR', plugin_dir_path(__FILE__));
 define('AZNS_URL', plugin_dir_url(__FILE__));
 
@@ -38,6 +38,7 @@ final class AZNS {
             wp_register_script('azns', AZNS_URL . 'assets/js/front.js', [], AZNS_VER . '-' . filemtime(AZNS_DIR . 'assets/js/front.js'), true);
         });
         add_action('rest_api_init', [$this->api, 'routes']);
+        add_filter('rest_post_dispatch', [AZNS_API::class, 'rest_cache_headers'], 10, 3);
     }
 
     public static function get() {

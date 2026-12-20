@@ -2,9 +2,11 @@
 
 WordPress plugin for embedding AzuraCast public pages and displaying radio components.
 
+Development: 1.9.0 (unreleased).
+
 ## Development status
 
-Version: [1.8.0](https://github.com/s0t0na666/Azuracast-All-In-One-WP-Plugin/releases/tag/v1.8.0).
+Current stable: [1.8.0](https://github.com/s0t0na666/Azuracast-All-In-One-WP-Plugin/releases/tag/v1.8.0).
 
 The plugin uses AzuraCast public-page embeds for the full Player, History shortcode, Podcasts, and Schedule interfaces. The Gutenberg History block is a native WordPress list sourced from AzuraCast's `song_history` data and applies its own display limit. A compact Upcoming Show component reads AzuraCast's public Schedule endpoint and displays the next returned schedule entry. Standalone Now Playing/Playing Next components consume AzuraCast's own Now Playing data instead of creating or estimating metadata in WordPress.
 
@@ -49,7 +51,7 @@ In **AzuraCast → Vote Log**, use **Reset track**, **Reset station**, or **Rese
 
 The WordPress player wrapper now uses a compact 4px vertical margin (customize with `--azns-player-spacing`). Player iframe size, overlay and audio controls are unchanged. The embedded AzuraCast page and builder container can have independent padding; confirm actual layout on staging.
 
-## 1.8.0 development candidate
+## 1.8.0 features
 
 - **Vote Log → Download CSV:** export the selected station, period, artist/title/song ID search and individual-vote/ranking view. Exports are administrator-only, nonce protected, spreadsheet-escaped, UTF-8, and omit IP fingerprints and voter identifiers. Maximum 5,000 rows; narrow the filters if the export exceeds that limit. Individual votes are newest first; rankings are by vote count.
 - **Vote Analytics:** select a station and time period for totals, distinct tracks, activity over time (UTC), station comparisons and Top 10. Historical station shortcodes remain included in the all-stations summary.
@@ -107,3 +109,13 @@ When artwork display is enabled, Now Playing and Playing Next show a consistent 
 All stations are managed in the WordPress `azns_settings` option through the plugin's administration screen. Station shortcodes and server URLs are not hardcoded into the plugin source.
 
 See [`readme.txt`](readme.txt) for installation and shortcode details, and [`CHANGELOG.md`](CHANGELOG.md) for the audit changes.
+
+
+## 1.9.0 development candidate
+
+- Native player remembers its last selected station and volume in browser storage (no autoplay). Preferences are scoped to the initial station REST address. Media Session metadata/buttons work where browser/OS support them. Retry uses exponential backoff, up to six consecutive attempts, and pauses on user stop; the original cross-origin iframe cannot coordinate independently playing embeds.
+- Optional custom sticky palette on Stations, with live illustrative preview. Unchecked colors inherit the approved theme.
+- Top chart shortcode and Gutenberg options: `period="last-week"` / `period="last-month"` (completed UTC calendar periods); `group="artist"` or `group="combined"` with `station="all"` (exact normalized artist/title across enabled stations; track IDs remain distinct in default mode), `chart_style="compact"` or `chart_style="bars"`, `show_movement="no"` to disable rank changes. Movement compares the previous equivalent period's top 50; a dash means not ranked there, and all-time has no comparison.
+- Settings backup and restore under Stations: JSON contains station URLs, display/custom CSS, playback and voting settings but no votes, IP hashes, cookies or logs. Import replaces settings (not votes); changes to station identity can alter chart visibility. Export before import.
+- REST cache-control guard covers plugin routes, including errors. On WP Rocket, LiteSpeed Cache, W3 Total Cache or host/CDN caches, exclude `/wp-json/azns/v1/*` (including query-string REST equivalents), preserve no-store and never cache visitor voting responses. If script delay/combine causes issues, exclude `azns` and `azns-sticky` assets and their inline configuration; cached HTML itself contains no voter token. Actual commercial plugin/hosting combinations require separate staging tests.
+- Legacy Playing Next aliases are hidden from the catalog but kept functional until existing WordPress content can be verified.

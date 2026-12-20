@@ -24,3 +24,16 @@ test('docked controls move independently of audio; nested scroll and reduced mot
     assert.match(css,/azns-sticky-playing \.azns-sticky-disc img\{animation-play-state:running/);
     assert.match(css,/prefers-reduced-motion:reduce/);
 });
+
+test('player preferences validate volume and retry delay is bounded',()=>{
+    const expose = source.slice(0,source.indexOf('    const schedule')) + 'globalThis.volumePreference=volumePreference; globalThis.retryDelay=retryDelay; })();';
+    const context={window:{AZNSPlayer:{}},location:{protocol:'https:'},URL};
+    vm.runInNewContext(expose,context);
+    assert.equal(context.volumePreference(null),1);
+    assert.equal(context.volumePreference('0'),0);
+    assert.equal(context.volumePreference('0.37'),.37);
+    assert.equal(context.volumePreference('4'),1);
+    assert.equal(context.volumePreference('invalid'),1);
+    assert.equal(context.retryDelay(0),1000);
+    assert.equal(context.retryDelay(10),30000);
+});

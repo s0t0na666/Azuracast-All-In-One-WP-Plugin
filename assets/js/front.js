@@ -576,6 +576,7 @@
             try {
                 const rows = await likesRequest(config.likes.charts, {
                     station: config.shortcode, period: select?.value || config.period, limit: widget.dataset.limit,
+                    group: config.group || 'track', movement: config.movement ? 'yes' : 'no',
                 });
                 if (!active || seq !== revision) return;
                 if (!Array.isArray(rows)) throw new Error('Invalid chart response');
@@ -591,9 +592,22 @@
                     }
                     const meta = make('div', 'azns-track-meta');
                     meta.append(make('strong', '', row.title || 'Unknown track'), make('small', '', row.artist || ''));
-                    if (config.shortcode === 'all') meta.append(make('small', '', row.station));
+                    if (config.shortcode === 'all' && row.station) meta.append(make('small', '', row.station));
                     content.append(meta);
+                    if (config.movement && Object.hasOwn(row,'movement')) {
+                        const diff = row.movement;
+                        const movement = make('span','azns-chart-movement',diff === null ? '—' : diff > 0 ? '↑ '+diff : diff < 0 ? '↓ '+Math.abs(diff) : '–');
+                        const label = diff === null ? 'Outside previous top 50' : diff > 0 ? 'Up '+diff+' positions' : diff < 0 ? 'Down '+Math.abs(diff)+' positions' : 'Unchanged rank';
+                        movement.setAttribute('aria-label',label); movement.title=label;
+                        content.append(movement);
+                    }
                     if (config.showVotes) content.append(make('span', 'azns-chart-votes', '♥ ' + row.votes));
+                    if (config.chartStyle === 'bars') {
+                        const meter = make('span','azns-chart-meter');
+                        const fill = make('span','');
+                        fill.style.width = Math.max(0,Math.min(100,100*Number(row.votes)/Math.max(1,Number(rows[0].votes))))+'%';
+                        meter.append(fill); content.append(meter);
+                    }
                     item.append(content); list.append(item);
                 });
                 status.textContent = rows.length ? '' : 'No votes in this period.';

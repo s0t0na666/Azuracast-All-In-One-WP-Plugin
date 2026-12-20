@@ -90,13 +90,13 @@ test('Top Tracks block exposes all station, period, limit and display controls',
     const changes = [];
     const tree = block.edit({attributes:{station:'all',period:'30d',limit:5,showVotes:false},setAttributes:v=>changes.push(v)});
     const controls = tree.children[0].children[0].children;
-    assert.equal(controls.length,6);
+    assert.equal(controls.length,9);
     assert.equal(controls[0].props.options[0].value,'all');
     assert.equal(controls[1].props.max,50);
     assert.equal(controls[2].props.value,'30d');
-    assert.equal(controls[4].props.checked,false);
+    assert.equal(controls[7].props.checked,false);
     controls[2].props.onChange('90d');
-    controls[4].props.onChange(true);
+    controls[7].props.onChange(true);
     assert.equal(changes[0].period,'90d');
     assert.equal(changes[1].showVotes,true);
 });

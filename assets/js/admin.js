@@ -78,6 +78,16 @@
         heartColor.addEventListener('input', () => heartPreview.style.setProperty('--azns-preview-color', heartColor.value));
     }
 
+    const palette = document.getElementById('azns-sticky-palette');
+    const preview = document.getElementById('azns-sticky-preview');
+    if (palette && preview) {
+        const refresh = () => palette.querySelectorAll('[data-palette-key]').forEach(input => {
+            const enabled = input.closest('label').querySelector('input[type=checkbox]').checked;
+            preview.style.setProperty('--preview-' + input.dataset.paletteKey, enabled ? input.value : input.dataset.fallback);
+        });
+        palette.addEventListener('input',refresh); refresh();
+    }
+
     const station = document.getElementById('azns-shortcode-station');
     const status = document.getElementById('azns-copy-status');
     if (!station || !status) return;

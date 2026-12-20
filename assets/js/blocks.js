@@ -95,7 +95,7 @@
 
     const periods = [
         ['24h','Last 24 hours'], ['7d','Last 7 days'], ['30d','Last 30 days'],
-        ['90d','Last 90 days'], ['365d','Last year'], ['all','All time'],
+        ['90d','Last 90 days'], ['365d','Last year'], ['last-week','Previous calendar week (UTC)'], ['last-month','Previous calendar month (UTC)'], ['all','All time'],
     ].map(([value,label]) => ({value,label}));
 
     definitions.forEach(definition => {
@@ -110,6 +110,9 @@
                 ...(definition.name === 'azns/player' ? {sticky:{type:'boolean',default:false}} : {}),
                 ...(definition.chart ? {
                     period: {type:'string',default:'7d'},
+                    group: {type:'string',default:'track'},
+                    chartStyle: {type:'string',default:'classic'},
+                    showMovement: {type:'boolean',default:true},
                     showArt: {type:'boolean',default:true},
                     showVotes: {type:'boolean',default:true},
                     showFilters: {type:'boolean',default:true},
@@ -152,7 +155,12 @@
                         key:'period', label:'Chart period', value:props.attributes.period || '7d',
                         options:periods, onChange:value => props.setAttributes({period:value}),
                     }));
-                    for (const [key,label] of [['showArt','Show artwork'],['showVotes','Show vote counts'],['showFilters','Show period filter']]) {
+                    for (const [key,label,values] of [
+                        ['group','Chart ranking',[['track','Tracks by station'],['combined','Combined tracks'],['artist','Artists']]],
+                        ['chartStyle','Chart style',[['classic','Classic'],['compact','Compact'],['bars','Vote bars']]],
+                    ]) controls.push(createElement(SelectControl,{key,label,value:props.attributes[key] || values[0][0],
+                        options:values.map(([value,label])=>({value,label})),onChange:value=>props.setAttributes({[key]:value})}));
+                    for (const [key,label] of [['showMovement','Show rank movement'],['showArt','Show artwork'],['showVotes','Show vote counts'],['showFilters','Show period filter']]) {
                         controls.push(createElement(ToggleControl, {
                             key,label,checked:props.attributes[key] !== false,
                             onChange:value => props.setAttributes({[key]:value}),

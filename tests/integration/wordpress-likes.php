@@ -121,6 +121,20 @@ $mock = static fn($pre,$args,$url) => str_contains($url,'radio.example.test') ? 
 add_filter('pre_http_request',$mock,10,3);
 $r = $cast(array_replace($base,['station'=>'second']),$headers);
 azns_ci_check($r['votes'] === 1,'Server verified mode or station isolation failed');
+$combined = azns_ci_response(azns_ci_request('GET','likes/charts',['station'=>'all','period'=>'all','group'=>'combined','limit'=>10]));
+azns_ci_check(count($combined)===2 && (int)$combined[0]['votes']===4 && $combined[0]['title']==='CI Track','Combined chart failed: '.wp_json_encode($combined));
+$artists = azns_ci_response(azns_ci_request('GET','likes/charts',['station'=>'all','period'=>'all','group'=>'artist','limit'=>10]));
+azns_ci_check(count($artists)===2 && (int)$artists[0]['votes']===4 && $artists[0]['title']==='CI Artist','Artist chart failed: '.wp_json_encode($artists));
+$movement = azns_ci_response(azns_ci_request('GET','likes/charts',['station'=>'all','period'=>'24h','group'=>'combined','movement'=>'yes']));
+azns_ci_check(array_key_exists('movement',$movement[0]),'Rank movement missing');
+$admin_backup = new AZNS_Admin(AZNS::get()->stations);
+$backup = AZNS_Admin::validate_backup(wp_json_encode($admin_backup->settings_backup()));
+azns_ci_check(is_array($backup) && count($backup['stations']['stations'])===2 && $backup['likes']['verification']==='server','Settings backup round trip failed');
+azns_ci_check(AZNS_Admin::validate_backup('{"format":"wrong"}')===null,'Invalid backup accepted');
+$request = new WP_REST_Request('GET','/azns/v1/likes/state');
+$cache_response = AZNS_API::rest_cache_headers(new WP_REST_Response([]),null,$request);
+azns_ci_check(str_contains($cache_response->get_headers()['Cache-Control'] ?? '', 'no-store'),'REST cache guard missing');
+
 remove_filter('pre_http_request',$mock,10);
 
 // Actual SQL in admin log, both sort directions; no untrusted SQL fragments.

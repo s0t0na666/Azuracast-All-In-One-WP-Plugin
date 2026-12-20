@@ -666,27 +666,86 @@ final class AZNS_Likes {
         return is_wp_error($data) ? $data : $this->response($data);
     }
 
-    public function charts($request) {
+    public static function chart_period($value) {
+        return in_array($value, ['last-week','last-month'], true) ? $value : self::period($value);
+    }
+
+    public static function chart_group($value) {
+        return in_array($value, ['combined','artist'], true) ? $value : 'track';
+    }
+
+    /** UTC calendar periods match the stored vote timestamps. Return [start,end] for current and prior. */
+    public static function chart_ranges($period, $now) {
+        $period = self::chart_period($period);
+        $date = (new DateTimeImmutable('@' . $now))->setTimezone(new DateTimeZone('UTC'));
+        if ($period === 'last-week') {
+            $end = $date->modify('monday this week')->setTime(0,0);
+            $start = $end->modify('-1 week');
+            return [[$start->getTimestamp(),$end->getTimestamp()], [$start->modify('-1 week')->getTimestamp(),$start->getTimestamp()]];
+        }
+        if ($period === 'last-month') {
+            $end = $date->modify('first day of this month')->setTime(0,0);
+            $start = $end->modify('-1 month');
+            return [[$start->getTimestamp(),$end->getTimestamp()], [$start->modify('-1 month')->getTimestamp(),$start->getTimestamp()]];
+        }
+        $span = self::PERIODS[$period];
+        return $span ? [[$now-$span,$now+1],[$now-2*$span,$now-$span]] : [[null,null],null];
+    }
+
+    private function chart_rows($keys, $group, $range, $limit) {
         global $wpdb;
-        if (!$this->ready()) return $this->error('disabled', 'Charts unavailable.', 403);
-        $stations = $request['station'] === 'all' ? $this->stations->all() : [$this->station($request)];
-        $keys = [];
-        foreach ($stations as $station) if ($station && self::enabled($station)) $keys[] = self::source_key($station);
-        if (!$keys) return $this->response([]);
-        $period = self::period($request['period']);
-        $limit = max(1, min(50, is_numeric($request['limit']) ? (int) $request['limit'] : 10));
         $tracks = $wpdb->prefix . 'azns_tracks';
         $votes = $wpdb->prefix . 'azns_votes';
         $placeholders = implode(',', array_fill(0, count($keys), '%s'));
         $args = array_merge([$tracks, $votes], $keys);
         $where = "t.source_key IN ($placeholders)";
-        if (self::PERIODS[$period]) {
-            $where .= ' AND v.created_at >= %s';
-            $args[] = gmdate('Y-m-d H:i:s', time() - self::PERIODS[$period]);
+        if ($range[0] !== null) {
+            $where .= ' AND v.created_at >= %s AND v.created_at < %s';
+            $args[] = gmdate('Y-m-d H:i:s', $range[0]);
+            $args[] = gmdate('Y-m-d H:i:s', $range[1]);
         }
         $args[] = $limit;
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT t.track_key,t.station,t.artist,t.title,t.art_url,COUNT(*) AS votes FROM %i t INNER JOIN %i v ON t.track_key=v.track_key WHERE $where GROUP BY t.track_key,t.station,t.artist,t.title,t.art_url ORDER BY votes DESC,t.track_key ASC LIMIT %d", $args), ARRAY_A);
-        return !$wpdb->last_error && is_array($rows) ? $this->response($rows) : $this->error('database', 'Charts temporarily unavailable.', 503);
+        // All SQL fragments are fixed, never supplied by the REST client.
+        if ($group === 'artist') {
+            $where .= " AND TRIM(t.artist)<>''";
+            $select = "SHA2(LOWER(TRIM(t.artist)),256) AS track_key,'' AS station,'' AS artist,MIN(t.artist) AS title,'' AS art_url";
+            $group_by = 'SHA2(LOWER(TRIM(t.artist)),256)';
+        } elseif ($group === 'combined') {
+            // A track may have different AzuraCast IDs on separate servers. Only
+            // merge exact normalized artist/title; unknown metadata stays separate.
+            $group_by = "CASE WHEN TRIM(t.title)='' OR TRIM(t.artist)='' THEN t.track_key ELSE SHA2(CONCAT(LOWER(TRIM(t.artist)),CHAR(31),LOWER(TRIM(t.title))),256) END";
+            $select = "$group_by AS track_key,'' AS station,MIN(t.artist) AS artist,MIN(t.title) AS title,MIN(t.art_url) AS art_url";
+        } else {
+            $select = 't.track_key,t.station,t.artist,t.title,t.art_url';
+            $group_by = 't.track_key,t.station,t.artist,t.title,t.art_url';
+        }
+        // Escape the ORDER BY alias from the source column for predictable tie-breaking.
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT $select,COUNT(*) AS votes FROM %i t INNER JOIN %i v ON t.track_key=v.track_key WHERE $where GROUP BY $group_by ORDER BY votes DESC,track_key ASC LIMIT %d", $args), ARRAY_A);
+        return !$wpdb->last_error && is_array($rows) ? $rows : null;
+    }
+
+    public function charts($request) {
+        if (!$this->ready()) return $this->error('disabled', 'Charts unavailable.', 403);
+        $stations = $request['station'] === 'all' ? $this->stations->all() : [$this->station($request)];
+        $keys = [];
+        foreach ($stations as $station) if ($station && self::enabled($station)) $keys[] = self::source_key($station);
+        if (!$keys) return $this->response([]);
+        $period = self::chart_period($request['period']);
+        $group = self::chart_group($request['group']);
+        $limit = max(1, min(50, is_numeric($request['limit']) ? (int) $request['limit'] : 10));
+        [$range,$previous] = self::chart_ranges($period,time());
+        $rows = $this->chart_rows($keys,$group,$range,$limit);
+        if ($rows === null) return $this->error('database', 'Charts temporarily unavailable.', 503);
+        if ($request['movement'] === 'yes' && $previous !== null && $rows) {
+            $prior = $this->chart_rows($keys,$group,$previous,50);
+            if ($prior === null) return $this->error('database', 'Charts temporarily unavailable.', 503);
+            $positions = array_flip(array_column($prior,'track_key'));
+            foreach ($rows as $i=>&$row) {
+                $row['movement'] = isset($positions[$row['track_key']]) ? $positions[$row['track_key']] - $i : null;
+            }
+            unset($row);
+        }
+        return $this->response($rows);
     }
 
     public function routes() {
