@@ -132,7 +132,11 @@ $backup = AZNS_Admin::validate_backup(wp_json_encode($admin_backup->settings_bac
 azns_ci_check(is_array($backup) && count($backup['stations']['stations'])===2 && $backup['likes']['verification']==='server','Settings backup round trip failed');
 azns_ci_check(AZNS_Admin::validate_backup('{"format":"wrong"}')===null,'Invalid backup accepted');
 $request = new WP_REST_Request('GET','/azns/v1/likes/state');
+$nocache_before = did_action('litespeed_control_set_nocache');
 $cache_response = AZNS_API::rest_cache_headers(new WP_REST_Response([]),null,$request);
+azns_ci_check(did_action('litespeed_control_set_nocache') === $nocache_before + 1,'LiteSpeed cache opt-out missing');
+AZNS_API::rest_cache_headers(new WP_REST_Response([]),null,new WP_REST_Request('GET','/wp/v2/posts'));
+azns_ci_check(did_action('litespeed_control_set_nocache') === $nocache_before + 1,'Non-plugin REST route affected');
 azns_ci_check(str_contains($cache_response->get_headers()['Cache-Control'] ?? '', 'no-store'),'REST cache guard missing');
 
 remove_filter('pre_http_request',$mock,10);
